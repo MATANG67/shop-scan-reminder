@@ -417,16 +417,12 @@ class _UdharScreenState extends State<UdharScreen> {
                             const SizedBox(width: 8),
                             BouncyButton(
                               onPressed: () async {
-                                final upiId =
-                                    await InvoiceRepository().getShopUpiId();
                                 final shop =
                                     await InvoiceRepository().getShopName();
                                 final amt =
                                     _fmtRupees(entry.remainingAmount);
-                                final upiLink =
-                                    'upi://pay?pa=${Uri.encodeComponent(upiId)}&pn=${Uri.encodeComponent(shop)}&am=$amt&cu=INR';
                                 final msg =
-                                    'Hi ${entry.customerName}, gentle reminder from $shop: ₹$amt Udhar is due (Recovery date: ${entry.formattedRecoveryDate}). Pay via UPI: $upiLink';
+                                    'Hi ${entry.customerName}, gentle reminder from $shop: ₹$amt Udhar is due (Recovery date: ${entry.formattedRecoveryDate}).';
                                 final phone = entry.contactNumber
                                     .replaceAll(RegExp(r'[^0-9]'), '');
                                 final uri = Uri.parse(

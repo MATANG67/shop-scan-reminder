@@ -27,7 +27,7 @@ void main() {
         ),
       ],
       cashPaid: 100,
-      upiPaid: 136,
+      qrPaid: 136,
     );
 
     expect(inv.subtotal, 200);

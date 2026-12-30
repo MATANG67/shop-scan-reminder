@@ -147,7 +147,9 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const ReminderSettingsSheet(),
+      builder: (_) => ReminderSettingsSheet(
+        onBackupRestored: _loadProducts,
+      ),
     );
   }
 

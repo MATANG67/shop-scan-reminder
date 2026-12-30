@@ -311,8 +311,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
     final expenses = _expenses.fold<double>(0, (s, e) => s + e.amount);
     final netProfit = grossProfit - expenses;
     final cash = _invoices.fold<double>(0, (s, i) => s + i.cashPaid);
-    final upi = _invoices.fold<double>(0, (s, i) => s + i.upiPaid);
-    final card = _invoices.fold<double>(0, (s, i) => s + i.cardPaid);
+    final qr = _invoices.fold<double>(0, (s, i) => s + i.qrPaid);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -342,10 +341,9 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                 ),
               ),
               const Divider(height: 20),
-              const Text('Collection Ledger',
+              const Text('Collection Summary',
                   style: TextStyle(fontWeight: FontWeight.w700)),
-              Text(
-                  'Cash: ₹${cash.toInt()}  •  UPI: ₹${upi.toInt()}  •  Card: ₹${card.toInt()}'),
+              Text('Cash: ₹${cash.toInt()}  •  QR: ₹${qr.toInt()}'),
               const SizedBox(height: 12),
               BouncyButton(
                 onPressed: _addExpenseDialog,

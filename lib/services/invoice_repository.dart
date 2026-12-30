@@ -4,7 +4,7 @@ import '../models/invoice.dart';
 
 class InvoiceRepository {
   static const String storageKey = 'shop_scan_invoices_v1';
-  static const String upiIdKey = 'shop_scan_upi_id_v1';
+  static const String paymentQrPathKey = 'shop_scan_payment_qr_path_v1';
   static const String shopNameKey = 'shop_scan_shop_name_v1';
 
   Future<List<Invoice>> loadInvoices() async {
@@ -34,14 +34,14 @@ class InvoiceRepository {
     );
   }
 
-  Future<String> getShopUpiId() async {
+  Future<String> getPaymentQrImagePath() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(upiIdKey) ?? 'shop@upi';
+    return prefs.getString(paymentQrPathKey) ?? '';
   }
 
-  Future<void> setShopUpiId(String upi) async {
+  Future<void> setPaymentQrImagePath(String path) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(upiIdKey, upi.trim());
+    await prefs.setString(paymentQrPathKey, path.trim());
   }
 
   Future<String> getShopName() async {

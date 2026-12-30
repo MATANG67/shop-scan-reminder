@@ -1,5 +1,7 @@
-import 'package:barcode_widget/barcode_widget.dart';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -32,14 +34,13 @@ class _BillingScreenState extends State<BillingScreen> {
   final _custNameController = TextEditingController();
   final _custPhoneController = TextEditingController();
   final _cashController = TextEditingController(text: '0');
-  final _upiController = TextEditingController(text: '0');
-  final _cardController = TextEditingController(text: '0');
+  final _qrController = TextEditingController(text: '0');
 
   List<StorageItem> _storage = [];
   List<Invoice> _invoices = [];
   final List<InvoiceLine> _cart = [];
   bool _isInterState = false;
-  String _shopUpi = 'shop@upi';
+  String _paymentQrPath = '';
   String _shopName = 'My Shop';
 
   @override
@@ -54,21 +55,20 @@ class _BillingScreenState extends State<BillingScreen> {
     _custNameController.dispose();
     _custPhoneController.dispose();
     _cashController.dispose();
-    _upiController.dispose();
-    _cardController.dispose();
+    _qrController.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     final storage = await widget.storageRepo.loadItems();
     final invoices = await widget.invoiceRepo.loadInvoices();
-    final upi = await widget.invoiceRepo.getShopUpiId();
+    final qrPath = await widget.invoiceRepo.getPaymentQrImagePath();
     final name = await widget.invoiceRepo.getShopName();
     if (mounted) {
       setState(() {
         _storage = storage;
         _invoices = invoices;
-        _shopUpi = upi;
+        _paymentQrPath = qrPath;
         _shopName = name;
       });
     }
@@ -113,7 +113,7 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
         );
       }
-      _upiController.text = _grandTotal.toStringAsFixed(0);
+      _qrController.text = _grandTotal.toStringAsFixed(0);
     });
   }
 
@@ -184,7 +184,8 @@ class _BillingScreenState extends State<BillingScreen> {
                   name: nameCtrl.text.trim().isEmpty
                       ? 'Item'
                       : nameCtrl.text.trim(),
-                  quantity: (int.tryParse(qtyCtrl.text.trim()) ?? 1).clamp(1, 9999),
+                  quantity:
+                      (int.tryParse(qtyCtrl.text.trim()) ?? 1).clamp(1, 9999),
                   unitPrice: double.tryParse(priceCtrl.text.trim()) ?? 0,
                   gstRate: gst,
                 );
@@ -202,67 +203,112 @@ class _BillingScreenState extends State<BillingScreen> {
     if (added != null && mounted) {
       setState(() {
         _cart.add(added);
-        _upiController.text = _grandTotal.toStringAsFixed(0);
+        _qrController.text = _grandTotal.toStringAsFixed(0);
       });
     }
   }
 
-  Future<void> _showDynamicUpiQr() async {
-    final upiAmt =
-        double.tryParse(_upiController.text.trim()) ?? _grandTotal;
-    final amount = upiAmt > 0 ? upiAmt : _grandTotal;
-    final upiCtrl = TextEditingController(text: _shopUpi);
+  Future<String?> _pickOwnQrImage(ImageSource source) async {
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1200,
+      imageQuality: 90,
+    );
+    if (picked == null) return null;
+    final dir = await getApplicationDocumentsDirectory();
+    final qrDir = Directory('${dir.path}/payment_qr');
+    if (!await qrDir.exists()) await qrDir.create(recursive: true);
+    final dest = '${qrDir.path}/my_payment_qr.jpg';
+    await File(picked.path).copy(dest);
+    await widget.invoiceRepo.setPaymentQrImagePath(dest);
+    if (mounted) setState(() => _paymentQrPath = dest);
+    return dest;
+  }
 
+  Future<void> _showMyPaymentQr() async {
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) {
-          final upiUri =
-              'upi://pay?pa=${Uri.encodeComponent(upiCtrl.text.trim())}&pn=${Uri.encodeComponent(_shopName)}&am=${amount.toStringAsFixed(2)}&cu=INR';
+          final hasQr =
+              _paymentQrPath.isNotEmpty && File(_paymentQrPath).existsSync();
           return AlertDialog(
-            title: Text('Dynamic UPI QR • ₹${amount.toStringAsFixed(2)}'),
+            title: Text(
+              _grandTotal > 0
+                  ? 'My Payment QR • ₹${_grandTotal.toStringAsFixed(2)}'
+                  : 'My Payment QR',
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                BarcodeWidget(
-                  barcode: Barcode.qrCode(),
-                  data: upiUri,
-                  width: 210,
-                  height: 210,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: upiCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Shop UPI ID',
-                    hintText: 'yourname@upi',
+                if (hasQr)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.file(
+                      File(_paymentQrPath),
+                      width: 230,
+                      height: 230,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                else
+                  Container(
+                    width: 210,
+                    height: 160,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'No QR attached yet.\nAttach your own QR photo below.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ),
-                  onChanged: (_) => setDlg(() {}),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () async {
+                        await _pickOwnQrImage(ImageSource.gallery);
+                        setDlg(() {});
+                      },
+                      icon: const Icon(Icons.photo_library, size: 16),
+                      label: Text(hasQr ? 'Change QR' : 'Attach QR'),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await _pickOwnQrImage(ImageSource.camera);
+                        setDlg(() {});
+                      },
+                      icon: const Icon(Icons.camera_alt, size: 16),
+                      label: const Text('Camera'),
+                    ),
+                  ],
                 ),
               ],
             ),
             actions: [
               TextButton(
-                onPressed: () async {
-                  await widget.invoiceRepo.setShopUpiId(upiCtrl.text.trim());
-                  if (mounted) setState(() => _shopUpi = upiCtrl.text.trim());
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-                child: const Text('Save UPI & Close'),
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
               ),
             ],
           );
         },
       ),
     );
-    upiCtrl.dispose();
   }
 
   Future<void> _completeBill() async {
     if (_cart.isEmpty) return;
     final cash = double.tryParse(_cashController.text.trim()) ?? 0;
-    final upi = double.tryParse(_upiController.text.trim()) ?? 0;
-    final card = double.tryParse(_cardController.text.trim()) ?? 0;
+    final qr = double.tryParse(_qrController.text.trim()) ?? 0;
     final invNo = 'INV-${(_invoices.length + 1).toString().padLeft(4, '0')}';
 
     final invoice = Invoice(
@@ -275,35 +321,33 @@ class _BillingScreenState extends State<BillingScreen> {
       lines: List.of(_cart),
       isInterState: _isInterState,
       cashPaid: cash,
-      upiPaid: upi,
-      cardPaid: card,
+      qrPaid: qr,
     );
 
     await widget.invoiceRepo.saveInvoice(invoice);
 
-    // Deduct stock from Storage
     for (final line in _cart) {
       for (final s in _storage) {
         if (s.id == line.itemId) {
           await widget.storageRepo.saveItem(
-            s.copyWith(stockQuantity: (s.stockQuantity - line.quantity).clamp(0, 999999)),
+            s.copyWith(
+              stockQuantity:
+                  (s.stockQuantity - line.quantity).clamp(0, 999999),
+            ),
           );
         }
       }
     }
 
-    // Award Loyalty Points if phone provided
     await widget.opsRepo.addLoyaltyPoints(
       name: invoice.customerName,
       phone: invoice.customerPhone,
       spent: invoice.grandTotal,
     );
 
-    // Voice Alert Soundbox
-    final paidTotal = invoice.totalPaid > 0 ? invoice.totalPaid : invoice.grandTotal;
-    final method = upi > 0
-        ? 'UPI'
-        : (card > 0 ? 'Card' : 'Cash');
+    final paidTotal =
+        invoice.totalPaid > 0 ? invoice.totalPaid : invoice.grandTotal;
+    final method = qr > 0 ? 'QR' : 'Cash';
     await SoundboxService.instance.speakPayment(
       amount: paidTotal,
       method: method,
@@ -313,8 +357,7 @@ class _BillingScreenState extends State<BillingScreen> {
     setState(() {
       _cart.clear();
       _cashController.text = '0';
-      _upiController.text = '0';
-      _cardController.text = '0';
+      _qrController.text = '0';
     });
     await _load();
     if (mounted) {
@@ -399,8 +442,8 @@ class _BillingScreenState extends State<BillingScreen> {
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: () async {
-                            final phone = inv.customerPhone.replaceAll(
-                                RegExp(r'[^0-9]'), '');
+                            final phone = inv.customerPhone
+                                .replaceAll(RegExp(r'[^0-9]'), '');
                             final uri = Uri.parse(
                               'https://wa.me/$phone?text=${Uri.encodeComponent(text)}',
                             );
@@ -499,6 +542,14 @@ class _BillingScreenState extends State<BillingScreen> {
                       ],
                     ),
                   ),
+                  BouncyButton(
+                    onPressed: _showMyPaymentQr,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 10),
+                    tintColor: const Color(0xFF007AFF),
+                    child: const Icon(Icons.qr_code_2, color: Colors.white),
+                  ),
+                  const SizedBox(width: 8),
                   BouncyButton(
                     onPressed: _exportGstrReport,
                     padding: const EdgeInsets.symmetric(
@@ -613,7 +664,8 @@ class _BillingScreenState extends State<BillingScreen> {
                             contentPadding: EdgeInsets.zero,
                             title: Text(
                               '${_cart[i].name} x${_cart[i].quantity}',
-                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             subtitle: Text(
                               '₹${_cart[i].unitPrice.toStringAsFixed(0)} + ${_cart[i].gstRate.toInt()}% GST',
@@ -637,7 +689,8 @@ class _BillingScreenState extends State<BillingScreen> {
                         const Divider(),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Inter-state (IGST instead of CGST+SGST)'),
+                          title: const Text(
+                              'Inter-state (IGST instead of CGST+SGST)'),
                           value: _isInterState,
                           onChanged: (v) => setState(() => _isInterState = v),
                         ),
@@ -683,7 +736,7 @@ class _BillingScreenState extends State<BillingScreen> {
                         ),
                         const SizedBox(height: 10),
                         const Text(
-                          'Multi-Payment Split (Cash + UPI + Card)',
+                          'Payment Split (Cash + Your QR)',
                           style: TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 13),
                         ),
@@ -701,25 +754,13 @@ class _BillingScreenState extends State<BillingScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: TextField(
-                                controller: _upiController,
+                                controller: _qrController,
                                 keyboardType: TextInputType.number,
                                 decoration: const InputDecoration(
-                                  labelText: 'UPI ₹',
-                                  isDense: true,
-                                  filled: true,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: TextField(
-                                controller: _cardController,
-                                keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Card ₹',
+                                  labelText: 'QR ₹',
                                   isDense: true,
                                   filled: true,
                                 ),
@@ -731,14 +772,14 @@ class _BillingScreenState extends State<BillingScreen> {
                         Row(
                           children: [
                             BouncyButton(
-                              onPressed: _showDynamicUpiQr,
+                              onPressed: _showMyPaymentQr,
                               tintColor: const Color(0xFF6366F1),
                               child: const Row(
                                 children: [
                                   Icon(Icons.qr_code, color: Colors.white),
                                   SizedBox(width: 6),
                                   Text(
-                                    'UPI QR',
+                                    'My QR',
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w700,
@@ -797,7 +838,7 @@ class _BillingScreenState extends State<BillingScreen> {
                                         fontWeight: FontWeight.w700),
                                   ),
                                   Text(
-                                    'Cash ₹${inv.cashPaid.toInt()} • UPI ₹${inv.upiPaid.toInt()} • Card ₹${inv.cardPaid.toInt()}',
+                                    'Cash ₹${inv.cashPaid.toInt()} • QR ₹${inv.qrPaid.toInt()}',
                                     style: const TextStyle(
                                         fontSize: 12, color: Color(0xFF475569)),
                                   ),

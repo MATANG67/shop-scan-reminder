@@ -1,12 +1,18 @@
+import 'dart:io';
 import 'dart:ui';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../services/background_reminder_worker.dart';
+import '../services/backup_service.dart';
 import '../services/notification_service.dart';
 import '../services/pin_security_service.dart';
 import '../theme/liquid_glass.dart';
 
 class ReminderSettingsSheet extends StatefulWidget {
-  const ReminderSettingsSheet({super.key});
+  final VoidCallback? onBackupRestored;
+
+  const ReminderSettingsSheet({super.key, this.onBackupRestored});
 
   @override
   State<ReminderSettingsSheet> createState() => _ReminderSettingsSheetState();
@@ -19,6 +25,7 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
   int _intervalMinutes = 10;
   bool _pinEnabled = false;
   bool _loading = true;
+  bool _busyBackup = false;
   String? _feedback;
 
   @override
@@ -88,6 +95,83 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
     }
   }
 
+  Future<void> _exportZip() async {
+    if (_busyBackup) return;
+    setState(() {
+      _busyBackup = true;
+      _feedback = 'Creating backup ZIP...';
+    });
+    try {
+      final zipFile = await BackupService.exportBackupZipFile();
+      await Share.shareXFiles(
+        [XFile(zipFile.path)],
+        subject: 'Shop Scan Backup ZIP',
+        text:
+            'Shop Scan Reminder backup ZIP. Import this file on your new phone in Settings -> Backup & Restore.',
+      );
+      if (mounted) {
+        setState(() {
+          _busyBackup = false;
+          _feedback = 'Backup ZIP ready! Save or send it to your new phone.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busyBackup = false;
+          _feedback = 'Export failed: $e';
+        });
+      }
+    }
+  }
+
+  Future<void> _importZip() async {
+    if (_busyBackup) return;
+    setState(() {
+      _busyBackup = true;
+      _feedback = 'Select backup .zip file...';
+    });
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['zip'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) {
+        if (mounted) setState(() => _busyBackup = false);
+        return;
+      }
+      final picked = result.files.first;
+      final bytes = picked.bytes ??
+          (picked.path != null ? await File(picked.path!).readAsBytes() : null);
+      if (bytes == null || bytes.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _busyBackup = false;
+            _feedback = 'Could not read selected ZIP file.';
+          });
+        }
+        return;
+      }
+      final restored = await BackupService.importBackupZipBytes(bytes);
+      widget.onBackupRestored?.call();
+      if (mounted) {
+        setState(() {
+          _busyBackup = false;
+          _feedback =
+              'Restored ${restored.keysCount} data sets & ${restored.filesCount} media files!';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busyBackup = false;
+          _feedback = 'Import failed: $e';
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -99,7 +183,7 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.84),
+              color: Colors.white.withValues(alpha: 0.86),
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(32)),
               border: Border.all(
@@ -130,11 +214,82 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
                         ),
                         const SizedBox(height: 16),
                         const Text(
-                          'Reminders & Security',
+                          'Settings, Security & Backup',
                           style: TextStyle(
-                            fontSize: 22,
+                            fontSize: 21,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        LiquidGlassCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(Icons.devices_rounded,
+                                      color: Color(0xFF007AFF)),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Transfer to Another Device (ZIP)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14.5,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Export all products, storage, Udhar, bills, notes, voice & QR into a ZIP file, then import on your new phone.',
+                                style: TextStyle(
+                                    fontSize: 12, color: Color(0xFF475569)),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: BouncyButton(
+                                      onPressed:
+                                          _busyBackup ? null : _exportZip,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
+                                      child: const Text(
+                                        'Export ZIP',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: BouncyButton(
+                                      onPressed:
+                                          _busyBackup ? null : _importZip,
+                                      tintColor: const Color(0xFF10B981),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
+                                      child: const Text(
+                                        'Import ZIP',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -163,7 +318,7 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
                             },
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         const Text(
                           'Reminder Frequency (5 min – 2 hr)',
                           style: TextStyle(
@@ -191,7 +346,7 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
                               )
                               .toList(),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         BouncyButton(
                           onPressed: _sendNow,
                           child: const Row(
@@ -211,7 +366,7 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
                         LiquidGlassCard(
                           padding: const EdgeInsets.all(14),
                           child: Column(

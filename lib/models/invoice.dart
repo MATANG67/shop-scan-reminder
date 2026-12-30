@@ -50,8 +50,7 @@ class Invoice {
   final bool isInterState;
   final double discount;
   final double cashPaid;
-  final double upiPaid;
-  final double cardPaid;
+  final double qrPaid;
   final DateTime createdAt;
 
   Invoice({
@@ -63,8 +62,7 @@ class Invoice {
     this.isInterState = false,
     this.discount = 0,
     this.cashPaid = 0,
-    this.upiPaid = 0,
-    this.cardPaid = 0,
+    this.qrPaid = 0,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
@@ -75,7 +73,7 @@ class Invoice {
   double get sgst => isInterState ? 0 : totalGst / 2;
   double get igst => isInterState ? totalGst : 0;
   double get grandTotal => (subtotal + totalGst - discount).clamp(0.0, 99999999);
-  double get totalPaid => cashPaid + upiPaid + cardPaid;
+  double get totalPaid => cashPaid + qrPaid;
   double get totalProfit =>
       lines.fold<double>(0, (sum, l) => sum + l.estimatedProfit) - discount;
 
@@ -105,8 +103,7 @@ class Invoice {
     buf.writeln('TOTAL:    ₹${grandTotal.toStringAsFixed(2)}');
     buf.writeln(sep);
     if (cashPaid > 0) buf.writeln('Cash: ₹${cashPaid.toStringAsFixed(2)}');
-    if (upiPaid > 0) buf.writeln('UPI:  ₹${upiPaid.toStringAsFixed(2)}');
-    if (cardPaid > 0) buf.writeln('Card: ₹${cardPaid.toStringAsFixed(2)}');
+    if (qrPaid > 0) buf.writeln('QR:   ₹${qrPaid.toStringAsFixed(2)}');
     buf.writeln('Thank you for shopping!');
     return buf.toString();
   }
@@ -120,8 +117,7 @@ class Invoice {
         'isInterState': isInterState,
         'discount': discount,
         'cashPaid': cashPaid,
-        'upiPaid': upiPaid,
-        'cardPaid': cardPaid,
+        'qrPaid': qrPaid,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -138,8 +134,7 @@ class Invoice {
       isInterState: json['isInterState'] as bool? ?? false,
       discount: (json['discount'] as num?)?.toDouble() ?? 0,
       cashPaid: (json['cashPaid'] as num?)?.toDouble() ?? 0,
-      upiPaid: (json['upiPaid'] as num?)?.toDouble() ?? 0,
-      cardPaid: (json['cardPaid'] as num?)?.toDouble() ?? 0,
+      qrPaid: ((json['qrPaid'] ?? json['upiPaid']) as num?)?.toDouble() ?? 0,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
     );
