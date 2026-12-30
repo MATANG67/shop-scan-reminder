@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/product.dart';
 import '../services/invoice_repository.dart';
 import '../services/note_repository.dart';
@@ -231,6 +233,139 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openDonateSheet() {
+    const upiId = 'enterprisesm192@bpunity';
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: LiquidGlassCard(
+          padding: const EdgeInsets.all(22),
+          borderRadius: 30,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF94A3B8).withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.favorite_rounded, color: Color(0xFFFF2D55), size: 24),
+                  SizedBox(width: 8),
+                  Text(
+                    'Support Moneyzment',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Scan the QR code below with any UPI app to donate.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(8),
+                  child: Image.asset(
+                    'assets/images/donate_qr.jpg',
+                    width: 240,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: BouncyButton(
+                      onPressed: () async {
+                        await Clipboard.setData(const ClipboardData(text: upiId));
+                        if (!ctx.mounted) return;
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(content: Text('UPI ID copied: $upiId')),
+                        );
+                      },
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      tintColor: const Color(0xFF007AFF),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.copy_rounded, color: Colors.white, size: 18),
+                          SizedBox(width: 6),
+                          Text(
+                            'Copy UPI ID',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: BouncyButton(
+                      onPressed: () async {
+                        final uri = Uri.parse(
+                          'upi://pay?pa=$upiId&pn=M%20Enterprises&cu=INR',
+                        );
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        } else if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            const SnackBar(content: Text('Scan the QR code in any UPI app')),
+                          );
+                        }
+                      },
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      tintColor: const Color(0xFFFF2D55),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.favorite_rounded, color: Colors.white, size: 18),
+                          SizedBox(width: 6),
+                          Text(
+                            'Pay via UPI',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildScanTab() {
     final tags = <String>[
       'All',
@@ -260,53 +395,89 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: LiquidGlassCard(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Image.asset(
                           'assets/images/logo.png',
-                          width: 44,
-                          height: 44,
+                          width: 42,
+                          height: 42,
                           fit: BoxFit.cover,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Moneyzment',
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.6,
-                                color: Color(0xFF0F172A),
+                            const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Moneyzment',
+                                style: TextStyle(
+                                  fontSize: 25,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.6,
+                                  color: Color(0xFF0F172A),
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 3),
                             Text(
                               pendingCount == 0
                                   ? 'All products scanned!'
                                   : '$pendingCount item${pendingCount == 1 ? '' : 's'} waiting to scan',
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF475569),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      BouncyButton(
+                        onPressed: _openDonateSheet,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
+                        ),
+                        tintColor: const Color(0xFFFF2D55),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.favorite_rounded,
+                              color: Colors.white,
+                              size: 17,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'Donate',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 6),
                       BouncyButton(
                         onPressed: _openReminderSettings,
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(10),
                         tintColor: const Color(0xFF5856D6),
                         child: const Icon(
                           Icons.shield_outlined,
                           color: Colors.white,
+                          size: 20,
                         ),
                       ),
                     ],
