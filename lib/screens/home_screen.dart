@@ -6,6 +6,7 @@ import '../services/note_repository.dart';
 import '../services/notification_service.dart';
 import '../services/product_repository.dart';
 import '../services/storage_repository.dart';
+import '../services/udhar_repository.dart';
 import '../services/voice_note_repository.dart';
 import '../theme/liquid_glass.dart';
 import 'add_product_sheet.dart';
@@ -13,6 +14,7 @@ import 'notepad_screen.dart';
 import 'reminder_settings_sheet.dart';
 import 'scan_product_screen.dart';
 import 'storage_screen.dart';
+import 'udhar_screen.dart';
 import 'voice_notes_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,6 +33,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _storageRepo = StorageRepository();
+  final _udharRepo = UdharRepository();
   final _noteRepo = NoteRepository();
   final _voiceRepo = VoiceNoteRepository();
 
@@ -156,18 +159,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   _buildScanTab(),
                   StorageScreen(repository: _storageRepo),
+                  UdharScreen(repository: _udharRepo),
                   NotepadScreen(repository: _noteRepo),
                   VoiceNotesScreen(repository: _voiceRepo),
                 ],
               ),
               Positioned(
-                left: 14,
-                right: 14,
+                left: 12,
+                right: 12,
                 bottom: 14,
                 child: LiquidGlassCard(
                   borderRadius: 32,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
@@ -184,16 +188,22 @@ class _HomeScreenState extends State<HomeScreen> {
                         onTap: () => setState(() => _tabIndex = 1),
                       ),
                       _DockItem(
-                        icon: Icons.sticky_note_2_rounded,
-                        label: 'Notepad',
+                        icon: Icons.account_balance_wallet_rounded,
+                        label: 'Udhar',
                         selected: _tabIndex == 2,
                         onTap: () => setState(() => _tabIndex = 2),
                       ),
                       _DockItem(
-                        icon: Icons.mic_rounded,
-                        label: 'Voice',
+                        icon: Icons.sticky_note_2_rounded,
+                        label: 'Notes',
                         selected: _tabIndex == 3,
                         onTap: () => setState(() => _tabIndex = 3),
+                      ),
+                      _DockItem(
+                        icon: Icons.mic_rounded,
+                        label: 'Voice',
+                        selected: _tabIndex == 4,
+                        onTap: () => setState(() => _tabIndex = 4),
                       ),
                     ],
                   ),
