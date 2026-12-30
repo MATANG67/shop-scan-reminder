@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../models/product.dart';
+import '../models/storage_item.dart';
+import '../services/storage_repository.dart';
 import '../theme/liquid_glass.dart';
 
 class AddProductSheet extends StatefulWidget {
@@ -27,11 +29,15 @@ class AddProductSheet extends StatefulWidget {
 
 class _AddProductSheetState extends State<AddProductSheet> {
   final _formKey = GlobalKey<FormState>();
+  final _storageRepo = StorageRepository();
   late final TextEditingController _nameController;
   late final TextEditingController _tagController;
+  late final TextEditingController _qtyController;
   late int _quantity;
   late int _scanned;
   late String _imagePath;
+  String? _storageItemId;
+  List<StorageItem> _storageItems = [];
   bool _saving = false;
 
   @override
@@ -40,15 +46,38 @@ class _AddProductSheetState extends State<AddProductSheet> {
     _nameController = TextEditingController(text: widget.existing?.name ?? '');
     _tagController = TextEditingController(text: widget.existing?.tag ?? '');
     _quantity = widget.existing?.quantity ?? 10;
+    _qtyController = TextEditingController(text: '$_quantity');
     _scanned = widget.existing?.scanned ?? 0;
     _imagePath = widget.existing?.imagePath ?? '';
+    _storageItemId = widget.existing?.storageItemId;
+    _loadStorage();
+  }
+
+  Future<void> _loadStorage() async {
+    final items = await _storageRepo.loadItems();
+    if (mounted) setState(() => _storageItems = items);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _tagController.dispose();
+    _qtyController.dispose();
     super.dispose();
+  }
+
+  StorageItem? get _linkedStorage {
+    if (_storageItemId != null) {
+      for (final s in _storageItems) {
+        if (s.id == _storageItemId) return s;
+      }
+    }
+    final name = _nameController.text.trim().toLowerCase();
+    if (name.isEmpty) return null;
+    for (final s in _storageItems) {
+      if (s.name.trim().toLowerCase() == name) return s;
+    }
+    return null;
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -77,13 +106,17 @@ class _AddProductSheetState extends State<AddProductSheet> {
     if (!_formKey.currentState!.validate() || _saving) return;
     setState(() => _saving = true);
 
+    final parsedQty = int.tryParse(_qtyController.text.trim()) ?? _quantity;
+    final safeQty = parsedQty < 1 ? 1 : parsedQty;
+
     final product = Product(
       id: widget.existing?.id ?? const Uuid().v4(),
       name: _nameController.text.trim(),
       tag: _tagController.text.trim(),
-      quantity: _quantity,
-      scanned: _scanned.clamp(0, _quantity),
+      quantity: safeQty,
+      scanned: _scanned.clamp(0, safeQty),
       imagePath: _imagePath,
+      storageItemId: _linkedStorage?.id ?? _storageItemId,
       createdAt: widget.existing?.createdAt,
     );
     await widget.onSave(product);
@@ -94,6 +127,8 @@ class _AddProductSheetState extends State<AddProductSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final isEdit = widget.existing != null;
+    final linked = _linkedStorage;
+    final exceedsStock = linked != null && _quantity > linked.stockQuantity;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -104,11 +139,11 @@ class _AddProductSheetState extends State<AddProductSheet> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.78),
+              color: Colors.white.withValues(alpha: 0.82),
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(32)),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.85),
+                color: Colors.white.withValues(alpha: 0.88),
                 width: 1.4,
               ),
             ),
@@ -132,18 +167,59 @@ class _AddProductSheetState extends State<AddProductSheet> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      isEdit ? 'Edit Product' : 'Add Shop Product',
+                      isEdit ? 'Edit Product Order' : 'Add Shop Product',
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF0F172A),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+                    if (_storageItems.isNotEmpty) ...[
+                      const Text(
+                        'Pick from Storage (optional)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF475569),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: 38,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _storageItems.length,
+                          separatorBuilder: (c, i) => const SizedBox(width: 8),
+                          itemBuilder: (c, i) {
+                            final s = _storageItems[i];
+                            return LiquidGlassPill(
+                              label: '${s.name} (${s.stockQuantity})',
+                              selected: _storageItemId == s.id,
+                              onTap: () {
+                                setState(() {
+                                  _storageItemId = s.id;
+                                  _nameController.text = s.name;
+                                  if (s.tag.isNotEmpty) {
+                                    _tagController.text = s.tag;
+                                  }
+                                  if (s.imagePath.isNotEmpty &&
+                                      _imagePath.isEmpty) {
+                                    _imagePath = s.imagePath;
+                                  }
+                                });
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     _buildPhotoSection(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: _nameController,
+                      onChanged: (_) => setState(() {}),
                       decoration: _glassInputDecoration(
                         label: 'Product Name',
                         hint: 'e.g. biscuits packet, chocolate',
@@ -170,23 +246,24 @@ class _AddProductSheetState extends State<AddProductSheet> {
                               (t) => LiquidGlassPill(
                                 label: t,
                                 selected: _tagController.text.trim() == t,
-                                onTap: () => setState(() => _tagController.text = t),
+                                onTap: () =>
+                                    setState(() => _tagController.text = t),
                               ),
                             )
                             .toList(),
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     LiquidGlassCard(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+                        horizontal: 14,
                         vertical: 10,
                       ),
                       child: Row(
                         children: [
                           const Expanded(
                             child: Text(
-                              'Target Quantity',
+                              'Order Quantity',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
@@ -196,7 +273,12 @@ class _AddProductSheetState extends State<AddProductSheet> {
                           ),
                           BouncyButton(
                             onPressed: _quantity > 1
-                                ? () => setState(() => _quantity--)
+                                ? () {
+                                    setState(() {
+                                      _quantity--;
+                                      _qtyController.text = '$_quantity';
+                                    });
+                                  }
                                 : null,
                             padding: const EdgeInsets.all(8),
                             tintColor: const Color(0xFF64748B),
@@ -206,19 +288,36 @@ class _AddProductSheetState extends State<AddProductSheet> {
                               size: 18,
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Text(
-                              '$_quantity',
+                          SizedBox(
+                            width: 68,
+                            child: TextFormField(
+                              controller: _qtyController,
+                              textAlign: TextAlign.center,
+                              keyboardType: TextInputType.number,
                               style: const TextStyle(
-                                fontSize: 18,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF0F172A),
                               ),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                isDense: true,
+                              ),
+                              onChanged: (v) {
+                                final n = int.tryParse(v.trim());
+                                if (n != null && n > 0) {
+                                  setState(() => _quantity = n);
+                                }
+                              },
                             ),
                           ),
                           BouncyButton(
-                            onPressed: () => setState(() => _quantity++),
+                            onPressed: () {
+                              setState(() {
+                                _quantity++;
+                                _qtyController.text = '$_quantity';
+                              });
+                            },
                             padding: const EdgeInsets.all(8),
                             child: const Icon(
                               Icons.add,
@@ -229,6 +328,22 @@ class _AddProductSheetState extends State<AddProductSheet> {
                         ],
                       ),
                     ),
+                    if (exceedsStock) ...[
+                      const SizedBox(height: 10),
+                      LiquidGlassCard(
+                        padding: const EdgeInsets.all(12),
+                        tintColor:
+                            const Color(0xFFF59E0B).withValues(alpha: 0.22),
+                        child: Text(
+                          'Storage alert: You have only ${linked.stockQuantity} ${linked.name} in storage. Scanning will stop at ${linked.stockQuantity} and show Out of Stock.',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                    ],
                     if (isEdit) ...[
                       const SizedBox(height: 12),
                       Row(
@@ -252,7 +367,9 @@ class _AddProductSheetState extends State<AddProductSheet> {
                             BouncyButton(
                               onPressed: () async {
                                 await widget.onDelete!(widget.existing!.id);
-                                if (context.mounted) Navigator.of(context).pop();
+                                if (context.mounted) {
+                                  Navigator.of(context).pop();
+                                }
                               },
                               tintColor: const Color(0xFFEF4444),
                               child: const Icon(

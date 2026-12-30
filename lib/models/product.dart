@@ -5,6 +5,7 @@ class Product {
   final int quantity;
   final int scanned;
   final String imagePath;
+  final String? storageItemId;
   final DateTime createdAt;
 
   Product({
@@ -14,6 +15,7 @@ class Product {
     required int quantity,
     int scanned = 0,
     required this.imagePath,
+    this.storageItemId,
     DateTime? createdAt,
   })  : quantity = quantity < 1 ? 1 : quantity,
         scanned = scanned < 0
@@ -26,7 +28,8 @@ class Product {
   bool get isComplete => scanned >= quantity;
   bool get isZeroScan => scanned == 0;
   bool get isPartialScan => scanned > 0 && scanned < quantity;
-  double get progress => quantity > 0 ? (scanned / quantity).clamp(0.0, 1.0) : 0.0;
+  double get progress =>
+      quantity > 0 ? (scanned / quantity).clamp(0.0, 1.0) : 0.0;
   int get remaining => (quantity - scanned).clamp(0, quantity);
 
   Product copyWith({
@@ -36,6 +39,7 @@ class Product {
     int? quantity,
     int? scanned,
     String? imagePath,
+    String? storageItemId,
     DateTime? createdAt,
   }) {
     return Product(
@@ -45,6 +49,7 @@ class Product {
       quantity: quantity ?? this.quantity,
       scanned: scanned ?? this.scanned,
       imagePath: imagePath ?? this.imagePath,
+      storageItemId: storageItemId ?? this.storageItemId,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -56,6 +61,7 @@ class Product {
         'quantity': quantity,
         'scanned': scanned,
         'imagePath': imagePath,
+        'storageItemId': storageItemId,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -69,6 +75,7 @@ class Product {
       quantity: rawQty,
       scanned: rawScanned,
       imagePath: json['imagePath'] as String? ?? '',
+      storageItemId: json['storageItemId'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
     );

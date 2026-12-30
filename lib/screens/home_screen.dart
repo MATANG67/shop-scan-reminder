@@ -2,12 +2,18 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/product.dart';
+import '../services/note_repository.dart';
 import '../services/notification_service.dart';
 import '../services/product_repository.dart';
+import '../services/storage_repository.dart';
+import '../services/voice_note_repository.dart';
 import '../theme/liquid_glass.dart';
 import 'add_product_sheet.dart';
+import 'notepad_screen.dart';
 import 'reminder_settings_sheet.dart';
 import 'scan_product_screen.dart';
+import 'storage_screen.dart';
+import 'voice_notes_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ProductRepository repository;
@@ -24,8 +30,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final _storageRepo = StorageRepository();
+  final _noteRepo = NoteRepository();
+  final _voiceRepo = VoiceNoteRepository();
+
+  int _tabIndex = 0;
   List<Product> _products = [];
   String _selectedTag = 'All';
+  String _searchQuery = '';
   bool _loading = true;
   StreamSubscription<String>? _tapSub;
 
@@ -72,11 +84,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openScanner(Product product) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ScanProductScreen(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 360),
+        pageBuilder: (c, a, b) => ScanProductScreen(
           product: product,
           repository: widget.repository,
         ),
+        transitionsBuilder: (c, anim, secondary, child) {
+          final curved = CurvedAnimation(
+            parent: anim,
+            curve: Curves.easeOutBack,
+          );
+          return FadeTransition(
+            opacity: anim,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
+        },
       ),
     );
     await _loadProducts();
@@ -120,181 +146,54 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tags = <String>[
-      'All',
-      ..._products
-          .map((p) => p.tag.trim())
-          .where((t) => t.isNotEmpty)
-          .toSet(),
-    ];
-    final filtered = _selectedTag == 'All'
-        ? _products
-        : _products.where((p) => p.tag.trim() == _selectedTag).toList();
-    final pendingCount = _products.where((p) => !p.isComplete).length;
-
     return Scaffold(
       body: AuroraBackground(
         child: SafeArea(
           child: Stack(
             children: [
-              CustomScrollView(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: LiquidGlassCard(
-                        padding: const EdgeInsets.all(18),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Shop Scan',
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.6,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    pendingCount == 0
-                                        ? 'All products scanned!'
-                                        : '$pendingCount item${pendingCount == 1 ? '' : 's'} waiting to scan',
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF475569),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            BouncyButton(
-                              onPressed: _openReminderSettings,
-                              padding: const EdgeInsets.all(12),
-                              tintColor: const Color(0xFF5856D6),
-                              child: const Icon(
-                                Icons.notifications_active_outlined,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (tags.length > 1)
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: 48,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: tags.length,
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(width: 8),
-                          itemBuilder: (_, index) {
-                            final t = tags[index];
-                            return Center(
-                              child: LiquidGlassPill(
-                                label: t,
-                                selected: _selectedTag == t,
-                                onTap: () => setState(() => _selectedTag = t),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  if (_loading)
-                    const SliverFillRemaining(
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (filtered.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: LiquidGlassCard(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                Icon(
-                                  Icons.qr_code_scanner_rounded,
-                                  size: 48,
-                                  color: Color(0xFF007AFF),
-                                ),
-                                SizedBox(height: 12),
-                                Text(
-                                  'No products yet',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0F172A),
-                                  ),
-                                ),
-                                SizedBox(height: 6),
-                                Text(
-                                  'Tap "+ Add Product" below to add your first shop item with photo, quantity, and tag.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    color: Color(0xFF475569),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                      sliver: SliverList.separated(
-                        itemCount: filtered.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 12),
-                        itemBuilder: (_, index) {
-                          final product = filtered[index];
-                          return _ProductCard(
-                            product: product,
-                            onTap: () => _openAddOrEdit(product),
-                            onScan: () => _openScanner(product),
-                          );
-                        },
-                      ),
-                    ),
+              IndexedStack(
+                index: _tabIndex,
+                children: [
+                  _buildScanTab(),
+                  StorageScreen(repository: _storageRepo),
+                  NotepadScreen(repository: _noteRepo),
+                  VoiceNotesScreen(repository: _voiceRepo),
                 ],
               ),
               Positioned(
-                right: 18,
-                bottom: 18,
-                child: BouncyButton(
-                  onPressed: () => _openAddOrEdit(),
+                left: 14,
+                right: 14,
+                bottom: 14,
+                child: LiquidGlassCard(
+                  borderRadius: 32,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      Icon(Icons.add, color: Colors.white),
-                      SizedBox(width: 6),
-                      Text(
-                        'Add Product',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      _DockItem(
+                        icon: Icons.qr_code_scanner_rounded,
+                        label: 'Scan',
+                        selected: _tabIndex == 0,
+                        onTap: () => setState(() => _tabIndex = 0),
+                      ),
+                      _DockItem(
+                        icon: Icons.warehouse_rounded,
+                        label: 'Storage',
+                        selected: _tabIndex == 1,
+                        onTap: () => setState(() => _tabIndex = 1),
+                      ),
+                      _DockItem(
+                        icon: Icons.sticky_note_2_rounded,
+                        label: 'Notepad',
+                        selected: _tabIndex == 2,
+                        onTap: () => setState(() => _tabIndex = 2),
+                      ),
+                      _DockItem(
+                        icon: Icons.mic_rounded,
+                        label: 'Voice',
+                        selected: _tabIndex == 3,
+                        onTap: () => setState(() => _tabIndex = 3),
                       ),
                     ],
                   ),
@@ -302,6 +201,265 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScanTab() {
+    final tags = <String>[
+      'All',
+      ..._products
+          .map((p) => p.tag.trim())
+          .where((t) => t.isNotEmpty)
+          .toSet(),
+    ];
+    final filtered = _products.where((p) {
+      final tagOk = _selectedTag == 'All' || p.tag.trim() == _selectedTag;
+      final q = _searchQuery.trim().toLowerCase();
+      final queryOk = q.isEmpty ||
+          p.name.toLowerCase().contains(q) ||
+          p.tag.toLowerCase().contains(q);
+      return tagOk && queryOk;
+    }).toList();
+    final pendingCount = _products.where((p) => !p.isComplete).length;
+
+    return Stack(
+      children: [
+        CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: LiquidGlassCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Shop Scan',
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.6,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              pendingCount == 0
+                                  ? 'All products scanned!'
+                                  : '$pendingCount item${pendingCount == 1 ? '' : 's'} waiting to scan',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      BouncyButton(
+                        onPressed: _openReminderSettings,
+                        padding: const EdgeInsets.all(12),
+                        tintColor: const Color(0xFF5856D6),
+                        child: const Icon(
+                          Icons.shield_outlined,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                child: LiquidGlassCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  borderRadius: 20,
+                  child: TextField(
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    decoration: const InputDecoration(
+                      icon: Icon(Icons.search, color: Color(0xFF64748B)),
+                      hintText: 'Search products or tags...',
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (tags.length > 1)
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 48,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: tags.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 8),
+                    itemBuilder: (_, index) {
+                      final t = tags[index];
+                      return Center(
+                        child: LiquidGlassPill(
+                          label: t,
+                          selected: _selectedTag == t,
+                          onTap: () => setState(() => _selectedTag = t),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            if (_loading)
+              const SliverFillRemaining(
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (filtered.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: LiquidGlassCard(
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.qr_code_scanner_rounded,
+                            size: 48,
+                            color: Color(0xFF007AFF),
+                          ),
+                          SizedBox(height: 12),
+                          Text(
+                            'No products yet',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            'Tap "+ Add Product" below to add your first shop item with photo, quantity, and tag.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 150),
+                sliver: SliverList.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 12),
+                  itemBuilder: (_, index) {
+                    final product = filtered[index];
+                    return _ProductCard(
+                      product: product,
+                      onTap: () => _openAddOrEdit(product),
+                      onScan: () => _openScanner(product),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+        Positioned(
+          right: 18,
+          bottom: 92,
+          child: BouncyButton(
+            onPressed: () => _openAddOrEdit(),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.add, color: Colors.white),
+                SizedBox(width: 6),
+                Text(
+                  'Add Product',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _DockItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncyButton(
+      onPressed: onTap,
+      isGlassContainer: false,
+      borderRadius: 22,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          color: selected
+              ? const Color(0xFF007AFF).withValues(alpha: 0.88)
+              : Colors.transparent,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: selected ? Colors.white : const Color(0xFF475569),
+            ),
+            if (selected) ...[
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

@@ -3,9 +3,11 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/product.dart';
+import '../models/storage_item.dart';
 import '../services/image_matcher.dart';
 import '../services/notification_service.dart';
 import '../services/product_repository.dart';
+import '../services/storage_repository.dart';
 import '../theme/liquid_glass.dart';
 
 class ScanProductScreen extends StatefulWidget {
@@ -23,8 +25,10 @@ class ScanProductScreen extends StatefulWidget {
 }
 
 class _ScanProductScreenState extends State<ScanProductScreen> {
+  final _storageRepo = StorageRepository();
   CameraController? _cameraController;
   late Product _product;
+  StorageItem? _storageItem;
   bool _permissionDenied = false;
   bool _initializing = true;
   bool _scanning = false;
@@ -35,8 +39,19 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
   void initState() {
     super.initState();
     _product = widget.product;
-    _initCamera();
+    _loadStorageAndCamera();
   }
+
+  Future<void> _loadStorageAndCamera() async {
+    _storageItem = await _storageRepo.findForProduct(
+      storageItemId: _product.storageItemId,
+      productName: _product.name,
+    );
+    await _initCamera();
+  }
+
+  bool get _isOutOfStock =>
+      _storageItem != null && _product.scanned >= _storageItem!.stockQuantity;
 
   Future<void> _initCamera() async {
     final status = await Permission.camera.request();
@@ -94,7 +109,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
   }
 
   Future<void> _captureAndVerify() async {
-    if (_scanning || _product.isComplete) return;
+    if (_scanning || _product.isComplete || _isOutOfStock) return;
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
 
@@ -110,10 +125,11 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       final hasRef = _product.imagePath.isNotEmpty &&
           await File(_product.imagePath).exists();
       if (!hasRef) {
+        if (!mounted) return;
         setState(() {
           _lastResult = const MatchResult(score: 0.0, isMatch: false);
           _statusMessage =
-              'No reference photo saved for this product. Tap "Confirm Match" to count this scan.';
+              'No reference photo saved. Tap "Confirm Match" to count this scan.';
           _scanning = false;
         });
         return;
@@ -123,10 +139,11 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       if (result.isMatch) {
         await _recordVerifiedScan(result);
       } else {
+        if (!mounted) return;
         setState(() {
           _lastResult = result;
           _statusMessage =
-              'Match ${result.percentage}% — Point closer at "${_product.name}" or tap Confirm Match.';
+              'Different product (${result.percentage}% match) — Scan "${_product.name}" again.';
           _scanning = false;
         });
       }
@@ -141,19 +158,37 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
   }
 
   Future<void> _recordVerifiedScan(MatchResult result) async {
+    if (_isOutOfStock) {
+      if (mounted) {
+        setState(() {
+          _scanning = false;
+          _statusMessage =
+              'You are out of stock! You have only ${_storageItem!.stockQuantity} ${_product.name}.';
+        });
+      }
+      return;
+    }
+
     final updated = await widget.repository.incrementScan(_product.id);
     if (updated != null && updated.isComplete) {
       await NotificationService.instance.cancelForProduct(updated.id);
     }
-    if (mounted) {
-      setState(() {
-        if (updated != null) _product = updated;
-        _lastResult = result;
+    if (!mounted) return;
+    setState(() {
+      if (updated != null) _product = updated;
+      _lastResult = result;
+      if (_isOutOfStock) {
+        _statusMessage =
+            'Stopped at ${_product.scanned}: You are out of stock, you have only ${_storageItem!.stockQuantity} ${_product.name}!';
+      } else if (result.isManual) {
+        _statusMessage =
+            'Manually Confirmed! Scanned ${_product.scanned}/${_product.quantity}';
+      } else {
         _statusMessage =
             'Verified (${result.percentage}% match)! Scanned ${_product.scanned}/${_product.quantity}';
-        _scanning = false;
-      });
-    }
+      }
+      _scanning = false;
+    });
   }
 
   @override
@@ -197,14 +232,18 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (_product.tag.trim().isNotEmpty)
-                              Text(
-                                _product.tag,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF475569),
-                                ),
+                            Text(
+                              _storageItem != null
+                                  ? 'Storage: ${_storageItem!.stockQuantity} available'
+                                  : (_product.tag.trim().isNotEmpty
+                                      ? _product.tag
+                                      : 'Order scan'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569),
                               ),
+                            ),
                           ],
                         ),
                       ),
@@ -272,15 +311,19 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                               horizontal: 14,
                               vertical: 10,
                             ),
-                            tintColor: _lastResult?.isMatch == true
-                                ? const Color(0xFF10B981).withValues(alpha: 0.25)
-                                : Colors.white.withValues(alpha: 0.72),
+                            tintColor: _isOutOfStock
+                                ? const Color(0xFFEF4444)
+                                    .withValues(alpha: 0.30)
+                                : (_lastResult?.isMatch == true
+                                    ? const Color(0xFF10B981)
+                                        .withValues(alpha: 0.25)
+                                    : Colors.white.withValues(alpha: 0.78)),
                             child: Text(
                               _statusMessage!,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: Color(0xFF0F172A),
                               ),
                             ),
@@ -290,7 +333,31 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (_product.isComplete)
+                if (_isOutOfStock)
+                  LiquidGlassCard(
+                    tintColor: const Color(0xFFEF4444).withValues(alpha: 0.25),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          color: Color(0xFFB91C1C),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Out of Stock! You have only ${_storageItem!.stockQuantity} ${_product.name} in storage.',
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF7F1D1D),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_product.isComplete)
                   LiquidGlassCard(
                     tintColor: const Color(0xFF10B981).withValues(alpha: 0.25),
                     child: Row(
@@ -339,7 +406,11 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                         const SizedBox(width: 10),
                         BouncyButton(
                           onPressed: () => _recordVerifiedScan(
-                            const MatchResult(score: 1.0, isMatch: true),
+                            const MatchResult(
+                              score: 0.0,
+                              isMatch: true,
+                              isManual: true,
+                            ),
                           ),
                           tintColor: const Color(0xFF10B981),
                           child: const Text(

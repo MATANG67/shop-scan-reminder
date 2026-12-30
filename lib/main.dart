@@ -1,8 +1,10 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
+import 'screens/pin_lock_screen.dart';
 import 'services/background_reminder_worker.dart';
 import 'services/notification_service.dart';
+import 'services/pin_security_service.dart';
 import 'services/product_repository.dart';
 
 void main() {
@@ -30,17 +32,27 @@ class ShopScanApp extends StatefulWidget {
 }
 
 class _ShopScanAppState extends State<ShopScanApp> {
+  final _pinService = PinSecurityService();
+  bool _locked = false;
+
   @override
   void initState() {
     super.initState();
     if (widget.enableBackgroundInit) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _initServicesSafely();
+        _checkPinAndInit();
       });
     }
   }
 
-  Future<void> _initServicesSafely() async {
+  Future<void> _checkPinAndInit() async {
+    try {
+      final hasPin = await _pinService.isPinEnabled();
+      if (hasPin && mounted) {
+        setState(() => _locked = true);
+      }
+    } catch (_) {}
+
     try {
       await NotificationService.instance.init();
       await NotificationService.instance.requestPermission();
@@ -66,7 +78,12 @@ class _ShopScanAppState extends State<ShopScanApp> {
         ),
         fontFamily: 'Roboto',
       ),
-      home: HomeScreen(repository: ProductRepository()),
+      home: _locked
+          ? PinLockScreen(
+              securityService: _pinService,
+              onUnlocked: () => setState(() => _locked = false),
+            )
+          : HomeScreen(repository: ProductRepository()),
     );
   }
 }
