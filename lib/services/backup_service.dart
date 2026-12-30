@@ -66,7 +66,7 @@ class BackupService {
     }
 
     final encoded = ZipEncoder().encode(archive);
-    return Uint8List.fromList(encoded ?? const []);
+    return Uint8List.fromList(encoded);
   }
 
   static Future<BackupResult> restoreFromBytes({
