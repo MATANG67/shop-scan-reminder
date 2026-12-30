@@ -32,7 +32,7 @@ class ImageMatcher {
         return const MatchResult(score: 0.0, isMatch: false);
       }
       final refBytes = await file.readAsBytes();
-      return compareBytes(refBytes, candidateBytes, threshold: threshold);
+      return await compareBytes(refBytes, candidateBytes, threshold: threshold);
     } catch (_) {
       return const MatchResult(score: 0.0, isMatch: false);
     }
