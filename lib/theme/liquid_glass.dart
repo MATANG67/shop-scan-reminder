@@ -365,10 +365,10 @@ class ScanProgressRing extends StatelessWidget {
               ),
               Text(
                 '$scanned/$quantity',
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                  color: Color(0xFF0F172A),
                 ),
               ),
             ],

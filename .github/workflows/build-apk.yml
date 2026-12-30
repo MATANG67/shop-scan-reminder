@@ -77,7 +77,15 @@ jobs:
         run: flutter pub get
 
       - name: Analyze code
-        run: flutter analyze
+        run: |
+          if ! flutter analyze > analyze.log 2>&1; then
+            cat analyze.log
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done < analyze.log
+            exit 1
+          fi
+          cat analyze.log
 
       - name: Run tests
         run: flutter test
