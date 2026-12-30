@@ -35,6 +35,27 @@ jobs:
           cp -r /tmp/scaffold/android ./android
           cp android_config/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
+      - name: Generate Android launcher icons from logo
+        run: |
+          if [ -f assets/images/logo.png ]; then
+            declare -A SIZES=(
+              ["mipmap-mdpi"]=48
+              ["mipmap-hdpi"]=72
+              ["mipmap-xhdpi"]=96
+              ["mipmap-xxhdpi"]=144
+              ["mipmap-xxxhdpi"]=192
+            )
+            for dir in "${!SIZES[@]}"; do
+              sz="${SIZES[$dir]}"
+              mkdir -p "android/app/src/main/res/$dir"
+              if command -v convert >/dev/null 2>&1; then
+                convert assets/images/logo.png -resize "${sz}x${sz}!" "android/app/src/main/res/$dir/ic_launcher.png"
+              else
+                python3 -c "from PIL import Image; im = Image.open('assets/images/logo.png').convert('RGBA').resize(($sz, $sz), Image.LANCZOS); im.save('android/app/src/main/res/$dir/ic_launcher.png')"
+              fi
+            done
+          fi
+
       - name: Configure minSdk and coreLibraryDesugaring
         run: |
           python3 - <<'PY'
@@ -138,22 +159,26 @@ jobs:
           fi
 
       - name: Copy APK with friendly filename
-        run: cp build/app/outputs/flutter-apk/app-release.apk shop-scan-reminder.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk Moneyzment.apk
+          cp build/app/outputs/flutter-apk/app-release.apk shop-scan-reminder.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: shop-scan-reminder-apk
-          path: shop-scan-reminder.apk
+          name: moneyzment-apk
+          path: Moneyzment.apk
 
       - name: Create or update GitHub Release v1.0.0
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0
-          name: "Shop Scan Reminder v1.0.0"
+          name: "Moneyzment v1.0.0"
           body: |
-            Android APK for **Shop Scan Reminder** — Apple iOS Liquid Glass bouncy UI, camera product verification, and playful shop scan reminders.
-            Download `shop-scan-reminder.apk` below and install it on your Android phone.
-          files: shop-scan-reminder.apk
+            Android APK for **Moneyzment** — Apple iOS Liquid Glass bouncy UI with Shutter Lift opening, camera product verification, inventory, GST billing, Udhar Khata, and backup/restore.
+            Download `Moneyzment.apk` (or `shop-scan-reminder.apk`) below and install it on your Android phone.
+          files: |
+            Moneyzment.apk
+            shop-scan-reminder.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

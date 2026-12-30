@@ -7,7 +7,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
-        android:label="Shop Scan Reminder"
+        android:label="Moneyzment"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

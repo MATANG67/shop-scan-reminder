@@ -263,12 +263,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.all(18),
                   child: Row(
                     children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Shop Scan',
+                              'Moneyzment',
                               style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,

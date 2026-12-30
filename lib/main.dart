@@ -6,6 +6,7 @@ import 'services/background_reminder_worker.dart';
 import 'services/notification_service.dart';
 import 'services/pin_security_service.dart';
 import 'services/product_repository.dart';
+import 'widgets/shutter_lift_overlay.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,7 +70,7 @@ class _ShopScanAppState extends State<ShopScanApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Shop Scan Reminder',
+      title: 'Moneyzment',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -83,7 +84,10 @@ class _ShopScanAppState extends State<ShopScanApp> {
               securityService: _pinService,
               onUnlocked: () => setState(() => _locked = false),
             )
-          : HomeScreen(repository: ProductRepository()),
+          : ShutterLiftOverlay(
+              enabled: widget.enableBackgroundInit,
+              child: HomeScreen(repository: ProductRepository()),
+            ),
     );
   }
 }

@@ -8,6 +8,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const ShopScanApp(enableBackgroundInit: false));
     await tester.pump();
-    expect(find.text('Shop Scan'), findsOneWidget);
+    expect(find.text('Moneyzment'), findsOneWidget);
   });
 }
