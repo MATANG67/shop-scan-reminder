@@ -132,16 +132,15 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
       _feedback = 'Select backup .zip file...';
     });
     try {
-      final result = await FilePicker.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['zip'],
         withData: true,
       );
-      if (result == null || result.files.isEmpty) {
+      if (picked == null) {
         if (mounted) setState(() => _busyBackup = false);
         return;
       }
-      final picked = result.files.first;
       final bytes = picked.bytes ??
           (picked.path != null ? await File(picked.path!).readAsBytes() : null);
       if (bytes == null || bytes.isEmpty) {
