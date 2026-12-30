@@ -286,7 +286,7 @@ class LiquidGlassPill extends StatelessWidget {
       borderRadius: 999,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutBack,
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
