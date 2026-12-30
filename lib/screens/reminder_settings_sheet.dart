@@ -103,11 +103,13 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
     });
     try {
       final zipFile = await BackupService.exportBackupZipFile();
-      await Share.shareXFiles(
-        [XFile(zipFile.path)],
-        subject: 'Shop Scan Backup ZIP',
-        text:
-            'Shop Scan Reminder backup ZIP. Import this file on your new phone in Settings -> Backup & Restore.',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(zipFile.path)],
+          subject: 'Shop Scan Backup ZIP',
+          text:
+              'Shop Scan Reminder backup ZIP. Import this file on your new phone in Settings -> Backup & Restore.',
+        ),
       );
       if (mounted) {
         setState(() {

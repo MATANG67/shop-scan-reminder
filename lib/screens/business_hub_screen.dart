@@ -477,7 +477,9 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
               ),
               const SizedBox(height: 10),
               BouncyButton(
-                onPressed: () => Share.share(_campaignController.text.trim()),
+                onPressed: () => SharePlus.instance.share(
+                  ShareParams(text: _campaignController.text.trim()),
+                ),
                 child: const Text(
                   'Share Offer via WhatsApp / Apps',
                   textAlign: TextAlign.center,

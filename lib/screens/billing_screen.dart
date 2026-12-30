@@ -433,7 +433,9 @@ class _BillingScreenState extends State<BillingScreen> {
                     children: [
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed: () => Share.share(text),
+                          onPressed: () => SharePlus.instance.share(
+                            ShareParams(text: text),
+                          ),
                           icon: const Icon(Icons.print_outlined),
                           label: const Text('Share / Print'),
                         ),
@@ -494,7 +496,9 @@ class _BillingScreenState extends State<BillingScreen> {
             child: const Text('Close'),
           ),
           FilledButton.icon(
-            onPressed: () => Share.share(csv, subject: 'GSTR Report CSV'),
+            onPressed: () => SharePlus.instance.share(
+              ShareParams(text: csv, subject: 'GSTR Report CSV'),
+            ),
             icon: const Icon(Icons.share),
             label: const Text('Export CSV'),
           ),
