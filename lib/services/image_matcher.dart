@@ -104,16 +104,16 @@ class ImageMatcher {
 
   static List<double> _computeRgbHistogram(img.Image source) {
     final resized = img.copyResize(source, width: 48, height: 48);
-    final bins = List<double>.filled(48, 0.0);
+    final bins = List<double>.filled(24, 0.0);
     for (int y = 0; y < resized.height; y++) {
       for (int x = 0; x < resized.width; x++) {
         final p = resized.getPixel(x, y);
-        final rBin = (p.r.toInt() * 16 ~/ 256).clamp(0, 15);
-        final gBin = (p.g.toInt() * 16 ~/ 256).clamp(0, 15);
-        final bBin = (p.b.toInt() * 16 ~/ 256).clamp(0, 15);
+        final rBin = (p.r.toInt() * 8 ~/ 256).clamp(0, 7);
+        final gBin = (p.g.toInt() * 8 ~/ 256).clamp(0, 7);
+        final bBin = (p.b.toInt() * 8 ~/ 256).clamp(0, 7);
         bins[rBin] += 1.0;
-        bins[16 + gBin] += 1.0;
-        bins[32 + bBin] += 1.0;
+        bins[8 + gBin] += 1.0;
+        bins[16 + bBin] += 1.0;
       }
     }
     return bins;
