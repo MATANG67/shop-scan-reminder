@@ -2,20 +2,22 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/product.dart';
+import '../services/invoice_repository.dart';
 import '../services/note_repository.dart';
 import '../services/notification_service.dart';
 import '../services/product_repository.dart';
+import '../services/shop_ops_repository.dart';
 import '../services/storage_repository.dart';
 import '../services/udhar_repository.dart';
 import '../services/voice_note_repository.dart';
 import '../theme/liquid_glass.dart';
 import 'add_product_sheet.dart';
-import 'notepad_screen.dart';
+import 'billing_screen.dart';
+import 'business_hub_screen.dart';
 import 'reminder_settings_sheet.dart';
 import 'scan_product_screen.dart';
 import 'storage_screen.dart';
 import 'udhar_screen.dart';
-import 'voice_notes_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ProductRepository repository;
@@ -34,6 +36,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _storageRepo = StorageRepository();
   final _udharRepo = UdharRepository();
+  final _invoiceRepo = InvoiceRepository();
+  final _opsRepo = ShopOpsRepository();
   final _noteRepo = NoteRepository();
   final _voiceRepo = VoiceNoteRepository();
 
@@ -158,10 +162,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 index: _tabIndex,
                 children: [
                   _buildScanTab(),
+                  BillingScreen(
+                    invoiceRepo: _invoiceRepo,
+                    storageRepo: _storageRepo,
+                    opsRepo: _opsRepo,
+                  ),
                   StorageScreen(repository: _storageRepo),
                   UdharScreen(repository: _udharRepo),
-                  NotepadScreen(repository: _noteRepo),
-                  VoiceNotesScreen(repository: _voiceRepo),
+                  BusinessHubScreen(
+                    invoiceRepo: _invoiceRepo,
+                    opsRepo: _opsRepo,
+                    noteRepo: _noteRepo,
+                    voiceRepo: _voiceRepo,
+                  ),
                 ],
               ),
               Positioned(
@@ -182,26 +195,26 @@ class _HomeScreenState extends State<HomeScreen> {
                         onTap: () => setState(() => _tabIndex = 0),
                       ),
                       _DockItem(
-                        icon: Icons.warehouse_rounded,
-                        label: 'Storage',
+                        icon: Icons.receipt_long_rounded,
+                        label: 'Billing',
                         selected: _tabIndex == 1,
                         onTap: () => setState(() => _tabIndex = 1),
                       ),
                       _DockItem(
-                        icon: Icons.account_balance_wallet_rounded,
-                        label: 'Udhar',
+                        icon: Icons.warehouse_rounded,
+                        label: 'Storage',
                         selected: _tabIndex == 2,
                         onTap: () => setState(() => _tabIndex = 2),
                       ),
                       _DockItem(
-                        icon: Icons.sticky_note_2_rounded,
-                        label: 'Notes',
+                        icon: Icons.account_balance_wallet_rounded,
+                        label: 'Udhar',
                         selected: _tabIndex == 3,
                         onTap: () => setState(() => _tabIndex = 3),
                       ),
                       _DockItem(
-                        icon: Icons.mic_rounded,
-                        label: 'Voice',
+                        icon: Icons.dashboard_customize_rounded,
+                        label: 'Hub',
                         selected: _tabIndex == 4,
                         onTap: () => setState(() => _tabIndex = 4),
                       ),

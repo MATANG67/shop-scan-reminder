@@ -1,8 +1,10 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../models/udhar_entry.dart';
+import '../services/invoice_repository.dart';
 import '../services/udhar_repository.dart';
 import '../theme/liquid_glass.dart';
 
@@ -412,11 +414,46 @@ class _UdharScreenState extends State<UdharScreen> {
                           else
                             const Spacer(),
                           if (!entry.isSettled) ...[
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 8),
+                            BouncyButton(
+                              onPressed: () async {
+                                final upiId =
+                                    await InvoiceRepository().getShopUpiId();
+                                final shop =
+                                    await InvoiceRepository().getShopName();
+                                final amt =
+                                    _fmtRupees(entry.remainingAmount);
+                                final upiLink =
+                                    'upi://pay?pa=${Uri.encodeComponent(upiId)}&pn=${Uri.encodeComponent(shop)}&am=$amt&cu=INR';
+                                final msg =
+                                    'Hi ${entry.customerName}, gentle reminder from $shop: ₹$amt Udhar is due (Recovery date: ${entry.formattedRecoveryDate}). Pay via UPI: $upiLink';
+                                final phone = entry.contactNumber
+                                    .replaceAll(RegExp(r'[^0-9]'), '');
+                                final uri = Uri.parse(
+                                  'https://wa.me/$phone?text=${Uri.encodeComponent(msg)}',
+                                );
+                                await launchUrl(uri,
+                                    mode: LaunchMode.externalApplication);
+                              },
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              tintColor: const Color(0xFF007AFF),
+                              child: const Text(
+                                'Remind',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             BouncyButton(
                               onPressed: () => _openPaymentDialog(entry),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
+                                horizontal: 12,
                                 vertical: 8,
                               ),
                               tintColor: const Color(0xFF10B981),
