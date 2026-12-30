@@ -35,26 +35,9 @@ jobs:
           cp -r /tmp/scaffold/android ./android
           cp android_config/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
-      - name: Generate Android launcher icons from logo
+      - name: Copy Android launcher icons
         run: |
-          if [ -f assets/images/logo.png ]; then
-            declare -A SIZES=(
-              ["mipmap-mdpi"]=48
-              ["mipmap-hdpi"]=72
-              ["mipmap-xhdpi"]=96
-              ["mipmap-xxhdpi"]=144
-              ["mipmap-xxxhdpi"]=192
-            )
-            for dir in "${!SIZES[@]}"; do
-              sz="${SIZES[$dir]}"
-              mkdir -p "android/app/src/main/res/$dir"
-              if command -v convert >/dev/null 2>&1; then
-                convert assets/images/logo.png -resize "${sz}x${sz}!" "android/app/src/main/res/$dir/ic_launcher.png"
-              else
-                python3 -c "from PIL import Image; im = Image.open('assets/images/logo.png').convert('RGBA').resize(($sz, $sz), Image.LANCZOS); im.save('android/app/src/main/res/$dir/ic_launcher.png')"
-              fi
-            done
-          fi
+          cp -r android_config/res/mipmap-* android/app/src/main/res/
 
       - name: Configure minSdk and coreLibraryDesugaring
         run: |
