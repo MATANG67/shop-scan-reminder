@@ -59,7 +59,7 @@ jobs:
                           "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
                       )
                   if "desugar_jdk_libs" not in text:
-                      text += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+                      text += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n    implementation("androidx.work:work-runtime-ktx:2.9.1")\n}\n'
               else:
                   if "coreLibraryDesugaringEnabled" not in text:
                       text = text.replace(
@@ -67,7 +67,7 @@ jobs:
                           "compileOptions {\n        coreLibraryDesugaringEnabled true",
                       )
                   if "desugar_jdk_libs" not in text:
-                      text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
+                      text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n    implementation "androidx.work:work-runtime-ktx:2.9.1"\n}\n'
 
               p.write_text(text)
               print(f"Updated {candidate}")
