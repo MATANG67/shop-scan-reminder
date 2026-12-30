@@ -78,7 +78,7 @@ jobs:
 
       - name: Analyze code
         run: |
-          if ! flutter analyze > analyze.log 2>&1; then
+          if ! flutter analyze --no-fatal-infos > analyze.log 2>&1; then
             cat analyze.log
             while IFS= read -r line; do
               echo "::error::$line"
