@@ -73,7 +73,7 @@ class BackgroundReminderWorker {
       _periodicTaskUniqueId,
       _periodicTaskName,
       frequency: Duration(minutes: safeMinutes),
-      existingWorkPolicy: ExistingWorkPolicy.replace,
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
     );
   }
 

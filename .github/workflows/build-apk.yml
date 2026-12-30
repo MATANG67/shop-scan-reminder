@@ -51,6 +51,18 @@ jobs:
               text = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', text)
               text = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', text)
 
+              # Disable R8 minification/shrinking to avoid stripping plugin reflection classes
+              if is_kts:
+                  text = text.replace(
+                      'signingConfig = signingConfigs.getByName("debug")',
+                      'signingConfig = signingConfigs.getByName("debug")\n            isMinifyEnabled = false\n            isShrinkResources = false',
+                  )
+              else:
+                  text = text.replace(
+                      'signingConfig signingConfigs.debug',
+                      'signingConfig signingConfigs.debug\n            minifyEnabled false\n            shrinkResources false',
+                  )
+
               # Enable coreLibraryDesugaring for flutter_local_notifications
               if is_kts:
                   if "isCoreLibraryDesugaringEnabled" not in text:
@@ -59,7 +71,7 @@ jobs:
                           "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
                       )
                   if "desugar_jdk_libs" not in text:
-                      text += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n    implementation("androidx.work:work-runtime-ktx:2.9.1")\n}\n'
+                      text += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
               else:
                   if "coreLibraryDesugaringEnabled" not in text:
                       text = text.replace(
@@ -67,7 +79,7 @@ jobs:
                           "compileOptions {\n        coreLibraryDesugaringEnabled true",
                       )
                   if "desugar_jdk_libs" not in text:
-                      text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n    implementation "androidx.work:work-runtime-ktx:2.9.1"\n}\n'
+                      text += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
 
               p.write_text(text)
               print(f"Updated {candidate}")
