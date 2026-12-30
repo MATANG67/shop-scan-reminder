@@ -96,7 +96,14 @@ jobs:
           PY
 
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          if ! flutter pub get > pub.log 2>&1; then
+            cat pub.log
+            tail -n 30 pub.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
 
       - name: Analyze code
         run: |
