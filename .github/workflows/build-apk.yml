@@ -109,9 +109,9 @@ jobs:
         run: |
           if ! flutter analyze --no-fatal-infos > analyze.log 2>&1; then
             cat analyze.log
-            while IFS= read -r line; do
+            grep -E "error •|warning •" analyze.log | head -n 30 | while IFS= read -r line; do
               echo "::error::$line"
-            done < analyze.log
+            done
             exit 1
           fi
           cat analyze.log
