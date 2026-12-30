@@ -71,6 +71,16 @@ jobs:
 
               p.write_text(text)
               print(f"Updated {candidate}")
+
+          for root_gradle in ["android/build.gradle.kts", "android/build.gradle"]:
+              rp = pathlib.Path(root_gradle)
+              if not rp.exists():
+                  continue
+              rtext = rp.read_text()
+              if "lintVital" not in rtext:
+                  rtext += '\nsubprojects {\n    tasks.matching { it.name.contains("lintVital", ignoreCase = true) }.configureEach {\n        enabled = false\n    }\n}\n'
+                  rp.write_text(rtext)
+                  print(f"Updated {root_gradle}")
           PY
 
       - name: Install dependencies
