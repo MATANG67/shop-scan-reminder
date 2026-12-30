@@ -137,15 +137,13 @@ class _ReminderSettingsSheetState extends State<ReminderSettingsSheet> {
       final picked = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['zip'],
-        withData: true,
       );
       if (picked == null) {
         if (mounted) setState(() => _busyBackup = false);
         return;
       }
-      final bytes = picked.bytes ??
-          (picked.path != null ? await File(picked.path!).readAsBytes() : null);
-      if (bytes == null || bytes.isEmpty) {
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) {
         if (mounted) {
           setState(() {
             _busyBackup = false;
