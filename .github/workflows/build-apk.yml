@@ -43,8 +43,25 @@ jobs:
         run: |
           cp -r android_config/res/mipmap-* android/app/src/main/res/
 
-      - name: Configure minSdk and coreLibraryDesugaring
+      - name: Configure release signing, minSdk, and coreLibraryDesugaring
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing release signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/moneyzment-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=moneyzment-release.jks
+          EOF
+
           python3 - <<'PY'
           import pathlib, re
 
@@ -59,16 +76,65 @@ jobs:
               text = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', text)
               text = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', text)
 
-              # Disable R8 minification/shrinking to avoid stripping plugin reflection classes
+              # Add persistent release signingConfig reading android/key.properties
               if is_kts:
+                  signing_imports = (
+                      "import java.util.Properties\n"
+                      "import java.io.FileInputStream\n\n"
+                      "val keystoreProperties = Properties().apply {\n"
+                      "    val f = rootProject.file(\"key.properties\")\n"
+                      "    if (f.exists()) load(FileInputStream(f))\n"
+                      "}\n\n"
+                  )
+                  text = signing_imports + text
+                  release_signing = (
+                      "signingConfigs {\n"
+                      "        create(\"release\") {\n"
+                      "            keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
+                      "            keyPassword = keystoreProperties.getProperty(\"keyPassword\")\n"
+                      "            storeFile = file(keystoreProperties.getProperty(\"storeFile\"))\n"
+                      "            storePassword = keystoreProperties.getProperty(\"storePassword\")\n"
+                      "        }\n"
+                      "    }\n\n"
+                      "    buildTypes {"
+                  )
+                  if "buildTypes {" not in text:
+                      raise RuntimeError("buildTypes block not found in build.gradle.kts")
+                  text = text.replace("buildTypes {", release_signing, 1)
+                  if 'signingConfig = signingConfigs.getByName("debug")' not in text:
+                      raise RuntimeError("debug signingConfig line not found in build.gradle.kts")
                   text = text.replace(
                       'signingConfig = signingConfigs.getByName("debug")',
-                      'signingConfig = signingConfigs.getByName("debug")\n            isMinifyEnabled = false\n            isShrinkResources = false',
+                      'signingConfig = signingConfigs.getByName("release")\n            isMinifyEnabled = false\n            isShrinkResources = false',
                   )
               else:
+                  signing_imports = (
+                      "def keystoreProperties = new Properties()\n"
+                      "def keystorePropertiesFile = rootProject.file('key.properties')\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
+                  )
+                  text = signing_imports + text
+                  release_signing = (
+                      "signingConfigs {\n"
+                      "        release {\n"
+                      "            keyAlias keystoreProperties['keyAlias']\n"
+                      "            keyPassword keystoreProperties['keyPassword']\n"
+                      "            storeFile file(keystoreProperties['storeFile'])\n"
+                      "            storePassword keystoreProperties['storePassword']\n"
+                      "        }\n"
+                      "    }\n\n"
+                      "    buildTypes {"
+                  )
+                  if "buildTypes {" not in text:
+                      raise RuntimeError("buildTypes block not found in build.gradle")
+                  text = text.replace("buildTypes {", release_signing, 1)
+                  if "signingConfig signingConfigs.debug" not in text:
+                      raise RuntimeError("debug signingConfig line not found in build.gradle")
                   text = text.replace(
                       'signingConfig signingConfigs.debug',
-                      'signingConfig signingConfigs.debug\n            minifyEnabled false\n            shrinkResources false',
+                      'signingConfig signingConfigs.release\n            minifyEnabled false\n            shrinkResources false',
                   )
 
               # Enable coreLibraryDesugaring for flutter_local_notifications
@@ -137,7 +203,8 @@ jobs:
 
       - name: Build release APK
         run: |
-          if ! flutter build apk --release > build.log 2>&1; then
+          BUILD_NUM=$((10 + ${{ github.run_number }}))
+          if ! flutter build apk --release --build-number="$BUILD_NUM" > build.log 2>&1; then
             cat build.log
             grep -A 4 -E "FAILURE:|What went wrong:|Execution failed|error:|Exception" build.log | head -n 30 | while IFS= read -r line; do
               echo "::error::$line"
