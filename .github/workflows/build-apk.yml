@@ -34,6 +34,10 @@ jobs:
           rm -rf android
           cp -r /tmp/scaffold/android ./android
           cp android_config/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/java/com/matang/shop_scan_reminder
+          cp android_config/AppMonitor.java android/app/src/main/java/com/matang/shop_scan_reminder/AppMonitor.java
+          mkdir -p android/app/src/main/kotlin/com/matang/shop_scan_reminder
+          cp android_config/MainActivity.kt android/app/src/main/kotlin/com/matang/shop_scan_reminder/MainActivity.kt
 
       - name: Copy Android launcher icons
         run: |
