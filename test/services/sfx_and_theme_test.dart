@@ -5,6 +5,8 @@ import 'package:shop_scan_reminder/services/sfx_service.dart';
 import 'package:shop_scan_reminder/services/theme_controller.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await SfxService.instance.setEnabled(true);

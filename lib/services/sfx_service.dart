@@ -39,8 +39,13 @@ class SfxService {
 
   bool get isEnabled => _enabled;
 
-  bool get _isWidgetTest =>
-      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+  bool get _isWidgetTest {
+    try {
+      return WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    } catch (_) {
+      return true;
+    }
+  }
 
   Future<void> init() async {
     try {
