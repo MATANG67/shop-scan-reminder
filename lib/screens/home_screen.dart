@@ -573,12 +573,16 @@ class _HomeScreenState extends State<HomeScreen> {
                               size: 16,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              '${pulse.streakDays}d Streak • ${pulse.totalToday}/${pulse.dailyGoal} Scans Today',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: p.textPrimary,
+                            Flexible(
+                              child: Text(
+                                '${pulse.streakDays}d Streak • ${pulse.totalToday}/${pulse.dailyGoal} Scans Today',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.textPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: 6),
