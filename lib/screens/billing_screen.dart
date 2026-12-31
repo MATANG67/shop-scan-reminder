@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../models/invoice.dart';
 import '../models/storage_item.dart';
 import '../services/invoice_repository.dart';
+import '../services/sfx_service.dart';
 import '../services/shop_ops_repository.dart';
 import '../services/soundbox_service.dart';
 import '../services/storage_repository.dart';
@@ -82,6 +83,7 @@ class _BillingScreenState extends State<BillingScreen> {
     final existingIdx = _cart.indexWhere((l) => l.itemId == item.id);
     final currentQty = existingIdx >= 0 ? _cart[existingIdx].quantity : 0;
     if (item.stockQuantity > 0 && currentQty >= item.stockQuantity) {
+      SfxService.instance.playScanError();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -90,6 +92,7 @@ class _BillingScreenState extends State<BillingScreen> {
       );
       return;
     }
+    SfxService.instance.playTap();
     setState(() {
       if (existingIdx >= 0) {
         final prev = _cart[existingIdx];
@@ -133,6 +136,7 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Future<void> _openCustomItemDialog({String prefillName = ''}) async {
+    SfxService.instance.playSheetOpen();
     final nameCtrl = TextEditingController(text: prefillName);
     final priceCtrl = TextEditingController(text: '50');
     final qtyCtrl = TextEditingController(text: '1');
@@ -201,6 +205,7 @@ class _BillingScreenState extends State<BillingScreen> {
     priceCtrl.dispose();
     qtyCtrl.dispose();
     if (added != null && mounted) {
+      SfxService.instance.playSuccess();
       setState(() {
         _cart.add(added);
         _qrController.text = _grandTotal.toStringAsFixed(0);
@@ -221,11 +226,13 @@ class _BillingScreenState extends State<BillingScreen> {
     final dest = '${qrDir.path}/my_payment_qr.jpg';
     await File(picked.path).copy(dest);
     await widget.invoiceRepo.setPaymentQrImagePath(dest);
+    SfxService.instance.playSuccess();
     if (mounted) setState(() => _paymentQrPath = dest);
     return dest;
   }
 
   Future<void> _showMyPaymentQr() async {
+    SfxService.instance.playSheetOpen();
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -257,7 +264,7 @@ class _BillingScreenState extends State<BillingScreen> {
                     height: 160,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: GlassPalette.of(ctx).chipSurface,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Padding(
@@ -345,6 +352,7 @@ class _BillingScreenState extends State<BillingScreen> {
       spent: invoice.grandTotal,
     );
 
+    SfxService.instance.playCashRegister();
     final paidTotal =
         invoice.totalPaid > 0 ? invoice.totalPaid : invoice.grandTotal;
     final method = qr > 0 ? 'QR' : 'Cash';
@@ -367,22 +375,17 @@ class _BillingScreenState extends State<BillingScreen> {
 
   Future<void> _showReceiptSheet(Invoice inv) async {
     int width = 32;
-    await showModalBottomSheet(
+    await showLiquidModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
+          final p = GlassPalette.of(ctx);
           final text = inv.formatThermalReceipt(
             width: width,
             shopName: _shopName,
           );
-          return Container(
+          return LiquidSheetContainer(
             padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -390,25 +393,32 @@ class _BillingScreenState extends State<BillingScreen> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Thermal & Digital Receipt',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
+                            color: p.textPrimary,
                           ),
                         ),
                       ),
                       ChoiceChip(
                         label: const Text('2-inch'),
                         selected: width == 32,
-                        onSelected: (_) => setSheet(() => width = 32),
+                        onSelected: (_) {
+                          SfxService.instance.playToggle();
+                          setSheet(() => width = 32);
+                        },
                       ),
                       const SizedBox(width: 6),
                       ChoiceChip(
                         label: const Text('3-inch'),
                         selected: width == 48,
-                        onSelected: (_) => setSheet(() => width = 48),
+                        onSelected: (_) {
+                          SfxService.instance.playToggle();
+                          setSheet(() => width = 48);
+                        },
                       ),
                     ],
                   ),
@@ -416,15 +426,16 @@ class _BillingScreenState extends State<BillingScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: p.chipSurface,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: p.borderLight),
                     ),
                     child: Text(
                       text,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 12,
+                        color: p.textPrimary,
                       ),
                     ),
                   ),
@@ -468,6 +479,7 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Future<void> _exportGstrReport() async {
+    SfxService.instance.playSheetOpen();
     final csv = InvoiceRepository.buildGstrCsv(_invoices);
     final totalTaxable =
         _invoices.fold<double>(0, (s, i) => s + i.subtotal);
@@ -509,6 +521,7 @@ class _BillingScreenState extends State<BillingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     return CustomScrollView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
@@ -525,22 +538,22 @@ class _BillingScreenState extends State<BillingScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'POS Billing & GST',
                           style: TextStyle(
                             fontSize: 25,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
-                            color: Color(0xFF0F172A),
+                            color: p.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '${_invoices.length} bills • Total ₹${_grandTotal.toStringAsFixed(2)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF475569),
+                            color: p.textMuted,
                           ),
                         ),
                       ],
@@ -582,10 +595,13 @@ class _BillingScreenState extends State<BillingScreen> {
                   Expanded(
                     child: TextField(
                       controller: _barcodeController,
+                      style: TextStyle(color: p.textPrimary),
                       onSubmitted: (_) => _addByBarcodeOrCustom(),
-                      decoration: const InputDecoration(
-                        icon: Icon(Icons.qr_code_2),
+                      decoration: InputDecoration(
+                        icon: Icon(Icons.qr_code_2, color: p.textMuted),
                         hintText: 'Enter barcode / SKU or item name...',
+                        hintStyle: TextStyle(
+                            color: p.textMuted.withValues(alpha: 0.75)),
                         border: InputBorder.none,
                       ),
                     ),
@@ -639,10 +655,10 @@ class _BillingScreenState extends State<BillingScreen> {
                   LiquidGlassCard(
                     child: Column(
                       children: [
-                        const Text(
+                        Text(
                           'Tap a product above or enter barcode/item to start a fast GST bill.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xFF475569)),
+                          style: TextStyle(color: p.textMuted),
                         ),
                         const SizedBox(height: 10),
                         BouncyButton(
@@ -668,24 +684,32 @@ class _BillingScreenState extends State<BillingScreen> {
                             contentPadding: EdgeInsets.zero,
                             title: Text(
                               '${_cart[i].name} x${_cart[i].quantity}',
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
+                              ),
                             ),
                             subtitle: Text(
                               '₹${_cart[i].unitPrice.toStringAsFixed(0)} + ${_cart[i].gstRate.toInt()}% GST',
+                              style: TextStyle(color: p.textMuted),
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   '₹${_cart[i].lineTotal.toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: p.textPrimary,
+                                  ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.close, size: 18),
-                                  onPressed: () =>
-                                      setState(() => _cart.removeAt(i)),
+                                  icon: Icon(Icons.close,
+                                      size: 18, color: p.textMuted),
+                                  onPressed: () {
+                                    SfxService.instance.playDelete();
+                                    setState(() => _cart.removeAt(i));
+                                  },
                                 ),
                               ],
                             ),
@@ -693,14 +717,22 @@ class _BillingScreenState extends State<BillingScreen> {
                         const Divider(),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text(
-                              'Inter-state (IGST instead of CGST+SGST)'),
+                          title: Text(
+                            'Inter-state (IGST instead of CGST+SGST)',
+                            style: TextStyle(color: p.textPrimary),
+                          ),
                           value: _isInterState,
-                          onChanged: (v) => setState(() => _isInterState = v),
+                          onChanged: (v) {
+                            SfxService.instance.playToggle();
+                            setState(() => _isInterState = v);
+                          },
                         ),
                         Text(
                           'Subtotal: ₹${_subtotal.toStringAsFixed(2)}  •  GST: ₹${_totalGst.toStringAsFixed(2)}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: p.textSecondary,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -717,32 +749,35 @@ class _BillingScreenState extends State<BillingScreen> {
                             Expanded(
                               child: TextField(
                                 controller: _custNameController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Customer Name',
-                                  isDense: true,
-                                  filled: true,
-                                ),
+                                style: TextStyle(color: p.textPrimary),
+                                decoration: glassInputDecoration(
+                                  context,
+                                  label: 'Customer Name',
+                                ).copyWith(isDense: true),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: TextField(
                                 controller: _custPhoneController,
+                                style: TextStyle(color: p.textPrimary),
                                 keyboardType: TextInputType.phone,
-                                decoration: const InputDecoration(
-                                  labelText: 'Phone (Loyalty/WA)',
-                                  isDense: true,
-                                  filled: true,
-                                ),
+                                decoration: glassInputDecoration(
+                                  context,
+                                  label: 'Phone (Loyalty/WA)',
+                                ).copyWith(isDense: true),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Payment Split (Cash + Your QR)',
                           style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 13),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: p.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Row(
@@ -750,24 +785,24 @@ class _BillingScreenState extends State<BillingScreen> {
                             Expanded(
                               child: TextField(
                                 controller: _cashController,
+                                style: TextStyle(color: p.textPrimary),
                                 keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Cash ₹',
-                                  isDense: true,
-                                  filled: true,
-                                ),
+                                decoration: glassInputDecoration(
+                                  context,
+                                  label: 'Cash ₹',
+                                ).copyWith(isDense: true),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: TextField(
                                 controller: _qrController,
+                                style: TextStyle(color: p.textPrimary),
                                 keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'QR ₹',
-                                  isDense: true,
-                                  filled: true,
-                                ),
+                                decoration: glassInputDecoration(
+                                  context,
+                                  label: 'QR ₹',
+                                ).copyWith(isDense: true),
                               ),
                             ),
                           ],
@@ -815,12 +850,12 @@ class _BillingScreenState extends State<BillingScreen> {
                 ],
                 if (_invoices.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'Recent Bills',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                      color: p.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -838,13 +873,17 @@ class _BillingScreenState extends State<BillingScreen> {
                                 children: [
                                   Text(
                                     '${inv.invoiceNumber} • ${inv.customerName}',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: p.textPrimary,
+                                    ),
                                   ),
                                   Text(
                                     'Cash ₹${inv.cashPaid.toInt()} • QR ₹${inv.qrPaid.toInt()}',
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Color(0xFF475569)),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.textMuted,
+                                    ),
                                   ),
                                 ],
                               ),

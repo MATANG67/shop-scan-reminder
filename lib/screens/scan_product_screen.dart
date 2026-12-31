@@ -7,6 +7,7 @@ import '../models/storage_item.dart';
 import '../services/image_matcher.dart';
 import '../services/notification_service.dart';
 import '../services/product_repository.dart';
+import '../services/sfx_service.dart';
 import '../services/storage_repository.dart';
 import '../theme/liquid_glass.dart';
 
@@ -125,6 +126,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       final hasRef = _product.imagePath.isNotEmpty &&
           await File(_product.imagePath).exists();
       if (!hasRef) {
+        SfxService.instance.playScanError();
         if (!mounted) return;
         setState(() {
           _lastResult = const MatchResult(score: 0.0, isMatch: false);
@@ -139,6 +141,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       if (result.isMatch) {
         await _recordVerifiedScan(result);
       } else {
+        SfxService.instance.playScanError();
         if (!mounted) return;
         setState(() {
           _lastResult = result;
@@ -148,6 +151,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
         });
       }
     } catch (e) {
+      SfxService.instance.playScanError();
       if (mounted) {
         setState(() {
           _statusMessage = 'Scan error: $e';
@@ -159,6 +163,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
 
   Future<void> _recordVerifiedScan(MatchResult result) async {
     if (_isOutOfStock) {
+      SfxService.instance.playScanError();
       if (mounted) {
         setState(() {
           _scanning = false;
@@ -172,6 +177,9 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
     final updated = await widget.repository.incrementScan(_product.id);
     if (updated != null && updated.isComplete) {
       await NotificationService.instance.cancelForProduct(updated.id);
+      SfxService.instance.playSuccess();
+    } else {
+      SfxService.instance.playScanMatch();
     }
     if (!mounted) return;
     setState(() {
@@ -193,6 +201,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     final hasRef =
         _product.imagePath.isNotEmpty && File(_product.imagePath).existsSync();
 
@@ -225,10 +234,10 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                           children: [
                             Text(
                               _product.name,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: p.textPrimary,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -238,10 +247,10 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                                   : (_product.tag.trim().isNotEmpty
                                       ? _product.tag
                                       : 'Order scan'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569),
+                                color: p.textMuted,
                               ),
                             ),
                           ],
@@ -267,7 +276,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                             color: Colors.black.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(28),
                           ),
-                          child: _buildCameraBody(),
+                          child: _buildCameraBody(p),
                         ),
                       ),
                       if (hasRef)
@@ -286,15 +295,16 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                                     width: 68,
                                     height: 68,
                                     fit: BoxFit.cover,
+                                    cacheWidth: 160,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
+                                Text(
                                   'Target',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0F172A),
+                                    color: p.textPrimary,
                                   ),
                                 ),
                               ],
@@ -316,15 +326,15 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                                     .withValues(alpha: 0.30)
                                 : (_lastResult?.isMatch == true
                                     ? const Color(0xFF10B981)
-                                        .withValues(alpha: 0.25)
-                                    : Colors.white.withValues(alpha: 0.78)),
+                                        .withValues(alpha: 0.28)
+                                    : p.cardFillStrong),
                             child: Text(
                               _statusMessage!,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: p.textPrimary,
                               ),
                             ),
                           ),
@@ -339,18 +349,20 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.warning_amber_rounded,
-                          color: Color(0xFFB91C1C),
+                          color: p.isDark
+                              ? const Color(0xFFFCA5A5)
+                              : const Color(0xFFB91C1C),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Out of Stock! You have only ${_storageItem!.stockQuantity} ${_product.name} in storage.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF7F1D1D),
+                              color: p.dangerText,
                             ),
                           ),
                         ),
@@ -363,14 +375,19 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.check_circle, color: Color(0xFF059669)),
+                        Icon(
+                          Icons.check_circle,
+                          color: p.isDark
+                              ? const Color(0xFF6EE7B7)
+                              : const Color(0xFF059669),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'All ${_product.quantity} scanned!',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF065F46),
+                            color: p.successText,
                           ),
                         ),
                       ],
@@ -382,6 +399,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                       Expanded(
                         child: BouncyButton(
                           onPressed: _scanning ? null : _captureAndVerify,
+                          sfx: AppSfx.tapClick,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -413,6 +431,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                             ),
                           ),
                           tintColor: const Color(0xFF10B981),
+                          sfx: AppSfx.scanMatch,
                           child: const Text(
                             'Confirm Match',
                             style: TextStyle(
@@ -432,7 +451,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
     );
   }
 
-  Widget _buildCameraBody() {
+  Widget _buildCameraBody(GlassPalette p) {
     if (_initializing) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -450,13 +469,13 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                   color: Color(0xFF007AFF),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Camera permission is needed to scan and verify products.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF0F172A),
+                    color: p.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -480,7 +499,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       return Center(
         child: Text(
           _statusMessage ?? 'Camera not ready',
-          style: const TextStyle(color: Color(0xFF0F172A)),
+          style: TextStyle(color: p.textPrimary),
         ),
       );
     }

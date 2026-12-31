@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../models/product.dart';
 import '../models/storage_item.dart';
+import '../services/sfx_service.dart';
 import '../services/storage_repository.dart';
 import '../theme/liquid_glass.dart';
 
@@ -96,6 +96,7 @@ class _AddProductSheetState extends State<AddProductSheet> {
     }
     final destPath = '${imgDir.path}/${const Uuid().v4()}.jpg';
     await File(picked.path).copy(destPath);
+    SfxService.instance.playScanMatch();
 
     if (mounted) {
       setState(() => _imagePath = destPath);
@@ -125,288 +126,272 @@ class _AddProductSheetState extends State<AddProductSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final p = GlassPalette.of(context);
     final isEdit = widget.existing != null;
     final linked = _linkedStorage;
     final exceedsStock = linked != null && _quantity > linked.stockQuantity;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.82),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(32)),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.88),
-                width: 1.4,
+    return LiquidSheetContainer(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: p.handleBar,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
               ),
-            ),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(height: 16),
+              Text(
+                isEdit ? 'Edit Product Order' : 'Add Shop Product',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: p.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (_storageItems.isNotEmpty) ...[
+                Text(
+                  'Pick from Storage (optional)',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _storageItems.length,
+                    separatorBuilder: (c, i) => const SizedBox(width: 8),
+                    itemBuilder: (c, i) {
+                      final s = _storageItems[i];
+                      return LiquidGlassPill(
+                        label: '${s.name} (${s.stockQuantity})',
+                        selected: _storageItemId == s.id,
+                        onTap: () {
+                          setState(() {
+                            _storageItemId = s.id;
+                            _nameController.text = s.name;
+                            if (s.tag.isNotEmpty) {
+                              _tagController.text = s.tag;
+                            }
+                            if (s.imagePath.isNotEmpty && _imagePath.isEmpty) {
+                              _imagePath = s.imagePath;
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              _buildPhotoSection(p),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _nameController,
+                style: TextStyle(color: p.textPrimary),
+                onChanged: (_) => setState(() {}),
+                decoration: glassInputDecoration(
+                  context,
+                  label: 'Product Name',
+                  hint: 'e.g. biscuits packet, chocolate',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Enter product name' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _tagController,
+                style: TextStyle(color: p.textPrimary),
+                decoration: glassInputDecoration(
+                  context,
+                  label: 'Tag',
+                  hint: 'e.g. ME biscuits, Matang',
+                ),
+              ),
+              if (widget.existingTags.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: widget.existingTags
+                      .map(
+                        (t) => LiquidGlassPill(
+                          label: t,
+                          selected: _tagController.text.trim() == t,
+                          onTap: () => setState(() => _tagController.text = t),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              const SizedBox(height: 14),
+              LiquidGlassCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
                   children: [
-                    Center(
-                      child: Container(
-                        width: 42,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      isEdit ? 'Edit Product Order' : 'Add Shop Product',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    if (_storageItems.isNotEmpty) ...[
-                      const Text(
-                        'Pick from Storage (optional)',
+                    Expanded(
+                      child: Text(
+                        'Order Quantity',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF475569),
+                          color: p.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        height: 38,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _storageItems.length,
-                          separatorBuilder: (c, i) => const SizedBox(width: 8),
-                          itemBuilder: (c, i) {
-                            final s = _storageItems[i];
-                            return LiquidGlassPill(
-                              label: '${s.name} (${s.stockQuantity})',
-                              selected: _storageItemId == s.id,
-                              onTap: () {
-                                setState(() {
-                                  _storageItemId = s.id;
-                                  _nameController.text = s.name;
-                                  if (s.tag.isNotEmpty) {
-                                    _tagController.text = s.tag;
-                                  }
-                                  if (s.imagePath.isNotEmpty &&
-                                      _imagePath.isEmpty) {
-                                    _imagePath = s.imagePath;
-                                  }
-                                });
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    _buildPhotoSection(),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _nameController,
-                      onChanged: (_) => setState(() {}),
-                      decoration: _glassInputDecoration(
-                        label: 'Product Name',
-                        hint: 'e.g. biscuits packet, chocolate',
-                      ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Enter product name'
-                          : null,
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _tagController,
-                      decoration: _glassInputDecoration(
-                        label: 'Tag',
-                        hint: 'e.g. ME biscuits, Matang',
-                      ),
-                    ),
-                    if (widget.existingTags.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: widget.existingTags
-                            .map(
-                              (t) => LiquidGlassPill(
-                                label: t,
-                                selected: _tagController.text.trim() == t,
-                                onTap: () =>
-                                    setState(() => _tagController.text = t),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    LiquidGlassCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Order Quantity',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                          BouncyButton(
-                            onPressed: _quantity > 1
-                                ? () {
-                                    setState(() {
-                                      _quantity--;
-                                      _qtyController.text = '$_quantity';
-                                    });
-                                  }
-                                : null,
-                            padding: const EdgeInsets.all(8),
-                            tintColor: const Color(0xFF64748B),
-                            child: const Icon(
-                              Icons.remove,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                          SizedBox(
-                            width: 68,
-                            child: TextFormField(
-                              controller: _qtyController,
-                              textAlign: TextAlign.center,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
-                              ),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                              onChanged: (v) {
-                                final n = int.tryParse(v.trim());
-                                if (n != null && n > 0) {
-                                  setState(() => _quantity = n);
-                                }
-                              },
-                            ),
-                          ),
-                          BouncyButton(
-                            onPressed: () {
+                    BouncyButton(
+                      onPressed: _quantity > 1
+                          ? () {
                               setState(() {
-                                _quantity++;
+                                _quantity--;
                                 _qtyController.text = '$_quantity';
                               });
-                            },
-                            padding: const EdgeInsets.all(8),
-                            child: const Icon(
-                              Icons.add,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                        ],
+                            }
+                          : null,
+                      padding: const EdgeInsets.all(8),
+                      tintColor: const Color(0xFF64748B),
+                      child: const Icon(
+                        Icons.remove,
+                        color: Colors.white,
+                        size: 18,
                       ),
                     ),
-                    if (exceedsStock) ...[
-                      const SizedBox(height: 10),
-                      LiquidGlassCard(
-                        padding: const EdgeInsets.all(12),
-                        tintColor:
-                            const Color(0xFFF59E0B).withValues(alpha: 0.22),
-                        child: Text(
-                          'Storage alert: You have only ${linked.stockQuantity} ${linked.name} in storage. Scanning will stop at ${linked.stockQuantity} and show Out of Stock.',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF92400E),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (isEdit) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: BouncyButton(
-                              onPressed: () => setState(() => _scanned = 0),
-                              tintColor: const Color(0xFFF59E0B),
-                              child: Text(
-                                'Reset Scan ($_scanned/$_quantity)',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (widget.onDelete != null) ...[
-                            const SizedBox(width: 10),
-                            BouncyButton(
-                              onPressed: () async {
-                                await widget.onDelete!(widget.existing!.id);
-                                if (context.mounted) {
-                                  Navigator.of(context).pop();
-                                }
-                              },
-                              tintColor: const Color(0xFFEF4444),
-                              child: const Icon(
-                                Icons.delete_outline,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 18),
-                    BouncyButton(
-                      onPressed: _saving ? null : _submit,
-                      child: Text(
-                        _saving
-                            ? 'Saving...'
-                            : (isEdit ? 'Save Changes' : 'Add Product'),
+                    SizedBox(
+                      width: 68,
+                      child: TextFormField(
+                        controller: _qtyController,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
+                        keyboardType: TextInputType.number,
+                        style: TextStyle(
+                          fontSize: 17,
                           fontWeight: FontWeight.w700,
+                          color: p.textPrimary,
                         ),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                        onChanged: (v) {
+                          final n = int.tryParse(v.trim());
+                          if (n != null && n > 0) {
+                            setState(() => _quantity = n);
+                          }
+                        },
+                      ),
+                    ),
+                    BouncyButton(
+                      onPressed: () {
+                        setState(() {
+                          _quantity++;
+                          _qtyController.text = '$_quantity';
+                        });
+                      },
+                      padding: const EdgeInsets.all(8),
+                      child: const Icon(
+                        Icons.add,
+                        color: Colors.white,
+                        size: 18,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
+              if (exceedsStock) ...[
+                const SizedBox(height: 10),
+                LiquidGlassCard(
+                  padding: const EdgeInsets.all(12),
+                  tintColor: const Color(0xFFF59E0B).withValues(alpha: 0.22),
+                  child: Text(
+                    'Storage alert: You have only ${linked.stockQuantity} ${linked.name} in storage. Scanning will stop at ${linked.stockQuantity} and show Out of Stock.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.isDark
+                          ? const Color(0xFFFDE68A)
+                          : const Color(0xFF92400E),
+                    ),
+                  ),
+                ),
+              ],
+              if (isEdit) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: BouncyButton(
+                        onPressed: () => setState(() => _scanned = 0),
+                        tintColor: const Color(0xFFF59E0B),
+                        child: Text(
+                          'Reset Scan ($_scanned/$_quantity)',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (widget.onDelete != null) ...[
+                      const SizedBox(width: 10),
+                      BouncyButton(
+                        onPressed: () async {
+                          await widget.onDelete!(widget.existing!.id);
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        },
+                        tintColor: const Color(0xFFEF4444),
+                        sfx: AppSfx.deleteWhoosh,
+                        child: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+              const SizedBox(height: 18),
+              BouncyButton(
+                onPressed: _saving ? null : _submit,
+                child: Text(
+                  _saving
+                      ? 'Saving...'
+                      : (isEdit ? 'Save Changes' : 'Add Product'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildPhotoSection() {
+  Widget _buildPhotoSection(GlassPalette p) {
     final hasFile = _imagePath.isNotEmpty && File(_imagePath).existsSync();
     return LiquidGlassCard(
       padding: const EdgeInsets.all(12),
@@ -417,13 +402,17 @@ class _AddProductSheetState extends State<AddProductSheet> {
             child: Container(
               width: 72,
               height: 72,
-              color: Colors.white.withValues(alpha: 0.6),
+              color: p.chipSurface,
               child: hasFile
-                  ? Image.file(File(_imagePath), fit: BoxFit.cover)
-                  : const Icon(
+                  ? Image.file(
+                      File(_imagePath),
+                      fit: BoxFit.cover,
+                      cacheWidth: 160,
+                    )
+                  : Icon(
                       Icons.inventory_2_outlined,
                       size: 32,
-                      color: Color(0xFF64748B),
+                      color: p.textMuted,
                     ),
             ),
           ),
@@ -432,18 +421,18 @@ class _AddProductSheetState extends State<AddProductSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Product Reference Photo',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color: Color(0xFF0F172A),
+                    color: p.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Used by camera to verify scans',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -481,8 +470,11 @@ class _AddProductSheetState extends State<AddProductSheet> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.photo_library,
-                              color: Colors.white, size: 15),
+                          Icon(
+                            Icons.photo_library,
+                            color: Colors.white,
+                            size: 15,
+                          ),
                           SizedBox(width: 5),
                           Text(
                             'Gallery',
@@ -504,28 +496,5 @@ class _AddProductSheetState extends State<AddProductSheet> {
       ),
     );
   }
-
-  InputDecoration _glassInputDecoration({
-    required String label,
-    required String hint,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.7),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.9)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.9)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: Color(0xFF007AFF), width: 1.6),
-      ),
-    );
-  }
 }
+

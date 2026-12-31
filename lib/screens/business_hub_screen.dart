@@ -5,6 +5,7 @@ import '../models/invoice.dart';
 import '../models/shop_ops.dart';
 import '../services/invoice_repository.dart';
 import '../services/note_repository.dart';
+import '../services/sfx_service.dart';
 import '../services/shop_ops_repository.dart';
 import '../services/voice_note_repository.dart';
 import '../theme/liquid_glass.dart';
@@ -71,6 +72,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
   }
 
   Future<void> _addExpenseDialog() async {
+    SfxService.instance.playSheetOpen();
     final titleCtrl = TextEditingController();
     final amtCtrl = TextEditingController();
     final ok = await showDialog<bool>(
@@ -82,7 +84,8 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Expense (e.g. Rent, Light)'),
+              decoration:
+                  const InputDecoration(labelText: 'Expense (e.g. Rent, Light)'),
             ),
             TextField(
               controller: amtCtrl,
@@ -93,11 +96,13 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Save')),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
@@ -107,6 +112,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
         title: titleCtrl.text.trim(),
         amount: double.tryParse(amtCtrl.text.trim()) ?? 0,
       ));
+      SfxService.instance.playSuccess();
       await _load();
     }
     titleCtrl.dispose();
@@ -114,6 +120,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
   }
 
   Future<void> _addSupplierDialog() async {
+    SfxService.instance.playSheetOpen();
     final supCtrl = TextEditingController();
     final itemCtrl = TextEditingController();
     final qtyCtrl = TextEditingController(text: '50');
@@ -129,33 +136,40 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                  controller: supCtrl,
-                  decoration: const InputDecoration(labelText: 'Supplier Name')),
+                controller: supCtrl,
+                decoration: const InputDecoration(labelText: 'Supplier Name'),
+              ),
               TextField(
-                  controller: itemCtrl,
-                  decoration: const InputDecoration(labelText: 'Item')),
+                controller: itemCtrl,
+                decoration: const InputDecoration(labelText: 'Item'),
+              ),
               TextField(
-                  controller: qtyCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Quantity')),
+                controller: qtyCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Quantity'),
+              ),
               TextField(
-                  controller: costCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Total Cost (₹)')),
+                controller: costCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Total Cost (₹)'),
+              ),
               TextField(
-                  controller: paidCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Paid (₹)')),
+                controller: paidCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Paid (₹)'),
+              ),
             ],
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Create PO')),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Create PO'),
+          ),
         ],
       ),
     );
@@ -168,6 +182,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
         totalCost: double.tryParse(costCtrl.text.trim()) ?? 0,
         paidAmount: double.tryParse(paidCtrl.text.trim()) ?? 0,
       ));
+      SfxService.instance.playSuccess();
       await _load();
     }
     supCtrl.dispose();
@@ -178,6 +193,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
   }
 
   Future<void> _addStaffDialog() async {
+    SfxService.instance.playSheetOpen();
     final nameCtrl = TextEditingController();
     final roleCtrl = TextEditingController(text: 'Cashier');
     final shiftCtrl = TextEditingController(text: '9 AM - 9 PM');
@@ -192,29 +208,35 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name')),
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Name'),
+              ),
               TextField(
-                  controller: roleCtrl,
-                  decoration: const InputDecoration(labelText: 'Role')),
+                controller: roleCtrl,
+                decoration: const InputDecoration(labelText: 'Role'),
+              ),
               TextField(
-                  controller: shiftCtrl,
-                  decoration: const InputDecoration(labelText: 'Shift')),
+                controller: shiftCtrl,
+                decoration: const InputDecoration(labelText: 'Shift'),
+              ),
               TextField(
-                  controller: salCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration:
-                      const InputDecoration(labelText: 'Monthly Salary (₹)')),
+                controller: salCtrl,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'Monthly Salary (₹)'),
+              ),
             ],
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Add')),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Add'),
+          ),
         ],
       ),
     );
@@ -226,6 +248,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
         shift: shiftCtrl.text.trim(),
         monthlySalary: double.tryParse(salCtrl.text.trim()) ?? 0,
       ));
+      SfxService.instance.playSuccess();
       await _load();
     }
     nameCtrl.dispose();
@@ -257,15 +280,23 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
       children: [
         _buildSubNav(),
         Expanded(
-          child: ListView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
-            children: [
-              if (_section == 0) _buildAnalytics(),
-              if (_section == 1) _buildSuppliers(),
-              if (_section == 2) _buildStaff(),
-              if (_section == 3) _buildLoyaltyAndCampaigns(),
-            ],
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey<int>(_section),
+            tween: Tween<double>(begin: 0.97, end: 1.0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
+              children: [
+                if (_section == 0) _buildAnalytics(),
+                if (_section == 1) _buildSuppliers(),
+                if (_section == 2) _buildStaff(),
+                if (_section == 3) _buildLoyaltyAndCampaigns(),
+              ],
+            ),
           ),
         ),
       ],
@@ -306,6 +337,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
   }
 
   Widget _buildAnalytics() {
+    final p = GlassPalette.of(context);
     final sales = _invoices.fold<double>(0, (s, i) => s + i.grandTotal);
     final grossProfit = _invoices.fold<double>(0, (s, i) => s + i.totalProfit);
     final expenses = _expenses.fold<double>(0, (s, e) => s + e.amount);
@@ -320,30 +352,51 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Profit & Loss Analytics',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: p.textPrimary,
+                ),
               ),
               const SizedBox(height: 10),
-              Text('Total Sales: ₹${sales.toStringAsFixed(2)}',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text('Gross Margin: ₹${grossProfit.toStringAsFixed(2)}'),
-              Text('Expenses: ₹${expenses.toStringAsFixed(2)}'),
+              Text(
+                'Total Sales: ₹${sales.toStringAsFixed(2)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: p.textPrimary,
+                ),
+              ),
+              Text(
+                'Gross Margin: ₹${grossProfit.toStringAsFixed(2)}',
+                style: TextStyle(color: p.textSecondary),
+              ),
+              Text(
+                'Expenses: ₹${expenses.toStringAsFixed(2)}',
+                style: TextStyle(color: p.textSecondary),
+              ),
               const SizedBox(height: 4),
               Text(
                 'Net Profit: ₹${netProfit.toStringAsFixed(2)}',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: netProfit >= 0
-                      ? const Color(0xFF047857)
-                      : const Color(0xFFB91C1C),
+                  color: netProfit >= 0 ? p.successText : p.dangerText,
                 ),
               ),
               const Divider(height: 20),
-              const Text('Collection Summary',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
-              Text('Cash: ₹${cash.toInt()}  •  QR: ₹${qr.toInt()}'),
+              Text(
+                'Collection Summary',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: p.textPrimary,
+                ),
+              ),
+              Text(
+                'Cash: ₹${cash.toInt()}  •  QR: ₹${qr.toInt()}',
+                style: TextStyle(color: p.textSecondary),
+              ),
               const SizedBox(height: 12),
               BouncyButton(
                 onPressed: _addExpenseDialog,
@@ -351,7 +404,9 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                   '+ Add Expense',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w700),
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -362,6 +417,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
   }
 
   Widget _buildSuppliers() {
+    final p = GlassPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -375,8 +431,11 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
         ),
         const SizedBox(height: 12),
         if (_suppliers.isEmpty)
-          const LiquidGlassCard(
-            child: Text('No supplier Purchase Orders yet.'),
+          LiquidGlassCard(
+            child: Text(
+              'No supplier Purchase Orders yet.',
+              style: TextStyle(color: p.textSecondary),
+            ),
           )
         else
           for (final s in _suppliers)
@@ -386,11 +445,18 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${s.supplierName} • ${s.itemName}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 16)),
                     Text(
-                        'Qty: ${s.quantity} • Total: ₹${s.totalCost.toInt()} • Paid: ₹${s.paidAmount.toInt()} • Due: ₹${s.dueAmount.toInt()}'),
+                      '${s.supplierName} • ${s.itemName}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'Qty: ${s.quantity} • Total: ₹${s.totalCost.toInt()} • Paid: ₹${s.paidAmount.toInt()} • Due: ₹${s.dueAmount.toInt()}',
+                      style: TextStyle(color: p.textSecondary),
+                    ),
                   ],
                 ),
               ),
@@ -400,6 +466,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
   }
 
   Widget _buildStaff() {
+    final p = GlassPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -413,7 +480,12 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
         ),
         const SizedBox(height: 12),
         if (_staff.isEmpty)
-          const LiquidGlassCard(child: Text('No staff members added yet.'))
+          LiquidGlassCard(
+            child: Text(
+              'No staff members added yet.',
+              style: TextStyle(color: p.textSecondary),
+            ),
+          )
         else
           for (final st in _staff)
             Padding(
@@ -425,11 +497,18 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${st.name} (${st.role})',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 16)),
                           Text(
-                              'Shift: ${st.shift} • Days: ${st.daysPresent} • Balance: ₹${st.balanceSalary.toInt()}'),
+                            '${st.name} (${st.role})',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'Shift: ${st.shift} • Days: ${st.daysPresent} • Balance: ₹${st.balanceSalary.toInt()}',
+                            style: TextStyle(color: p.textSecondary),
+                          ),
                         ],
                       ),
                     ),
@@ -438,6 +517,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                         await widget.opsRepo.saveStaff(
                           st.copyWith(daysPresent: st.daysPresent + 1),
                         );
+                        SfxService.instance.playSuccess();
                         await _load();
                       },
                       padding: const EdgeInsets.symmetric(
@@ -446,7 +526,9 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                       child: const Text(
                         '+1 Day',
                         style: TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w700),
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -458,6 +540,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
   }
 
   Widget _buildLoyaltyAndCampaigns() {
+    final p = GlassPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -465,15 +548,23 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Offer & Campaign Broadcast',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: p.textPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _campaignController,
                 maxLines: 3,
-                decoration: const InputDecoration(filled: true),
+                style: TextStyle(color: p.textPrimary),
+                decoration: glassInputDecoration(
+                  context,
+                  label: 'Broadcast Message',
+                ),
               ),
               const SizedBox(height: 10),
               BouncyButton(
@@ -484,22 +575,30 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                   'Share Offer via WhatsApp / Apps',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w700),
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        const Text(
+        Text(
           'Loyalty Points & Cashback',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: p.textPrimary,
+          ),
         ),
         const SizedBox(height: 8),
         if (_loyalty.isEmpty)
-          const LiquidGlassCard(
+          LiquidGlassCard(
             child: Text(
-                'Enter customer phone numbers while billing to earn Loyalty Points automatically (1 pt per ₹20).'),
+              'Enter customer phone numbers while billing to earn Loyalty Points automatically (1 pt per ₹20).',
+              style: TextStyle(color: p.textSecondary),
+            ),
           )
         else
           for (final c in _loyalty)
@@ -512,10 +611,17 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${c.name} (${c.phone})',
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('Spent: ₹${c.totalSpent.toStringAsFixed(0)}'),
+                          Text(
+                            '${c.name} (${c.phone})',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            'Spent: ₹${c.totalSpent.toStringAsFixed(0)}',
+                            style: TextStyle(color: p.textMuted),
+                          ),
                         ],
                       ),
                     ),

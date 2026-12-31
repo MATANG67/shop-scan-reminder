@@ -1,8 +1,8 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/shop_note.dart';
 import '../services/note_repository.dart';
+import '../services/sfx_service.dart';
 import '../theme/liquid_glass.dart';
 
 class NotepadScreen extends StatefulWidget {
@@ -35,20 +35,20 @@ class _NotepadScreenState extends State<NotepadScreen> {
   }
 
   Future<void> _openEditor([ShopNote? existing]) async {
-    await showModalBottomSheet(
+    await showLiquidModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _NoteEditorSheet(
         existing: existing,
         onSave: (note) async {
           await widget.repository.saveNote(note);
+          SfxService.instance.playSuccess();
           await _load();
         },
         onDelete: existing == null
             ? null
             : (id) async {
                 await widget.repository.deleteNote(id);
+                SfxService.instance.playDelete();
                 await _load();
               },
       ),
@@ -56,12 +56,14 @@ class _NotepadScreenState extends State<NotepadScreen> {
   }
 
   Future<void> _togglePin(ShopNote note) async {
+    SfxService.instance.playToggle();
     await widget.repository.saveNote(note.copyWith(pinned: !note.pinned));
     await _load();
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     return CustomScrollView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
@@ -78,22 +80,22 @@ class _NotepadScreenState extends State<NotepadScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Shop Notepad',
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
-                            color: Color(0xFF0F172A),
+                            color: p.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '${_notes.length} note${_notes.length == 1 ? '' : 's'} • Orders, suppliers & reminders',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF475569),
+                            color: p.textMuted,
                           ),
                         ),
                       ],
@@ -136,30 +138,30 @@ class _NotepadScreenState extends State<NotepadScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: LiquidGlassCard(
-                  child: const Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.sticky_note_2_outlined,
                         size: 48,
                         color: Color(0xFF007AFF),
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       Text(
                         'No notes yet',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: p.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
                         'Write supplier orders, customer requests, or daily shop checklists here.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: Color(0xFF475569),
+                          color: p.textMuted,
                         ),
                       ),
                     ],
@@ -187,10 +189,10 @@ class _NotepadScreenState extends State<NotepadScreen> {
                           Expanded(
                             child: Text(
                               note.title.isEmpty ? 'Untitled Note' : note.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: p.textPrimary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -204,7 +206,7 @@ class _NotepadScreenState extends State<NotepadScreen> {
                                   : Icons.push_pin_outlined,
                               color: note.pinned
                                   ? const Color(0xFF007AFF)
-                                  : const Color(0xFF64748B),
+                                  : p.textMuted,
                               size: 20,
                             ),
                           ),
@@ -213,9 +215,9 @@ class _NotepadScreenState extends State<NotepadScreen> {
                       if (note.content.trim().isNotEmpty)
                         Text(
                           note.content,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF334155),
+                            color: p.textSecondary,
                             height: 1.4,
                           ),
                           maxLines: 4,
@@ -282,104 +284,89 @@ class _NoteEditorSheetState extends State<_NoteEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.82),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(32)),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.88),
-                width: 1.4,
+    final p = GlassPalette.of(context);
+    return LiquidSheetContainer(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: p.handleBar,
+                  borderRadius: BorderRadius.circular(99),
+                ),
               ),
             ),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
+            const SizedBox(height: 16),
+            Text(
+              widget.existing == null ? 'New Shop Note' : 'Edit Note',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: p.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _titleController,
+              style: TextStyle(color: p.textPrimary),
+              decoration: glassInputDecoration(
+                context,
+                label: 'Title',
+                hint: 'e.g. Matang Chocolate Order',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _contentController,
+              maxLines: 5,
+              style: TextStyle(color: p.textPrimary),
+              decoration: glassInputDecoration(
+                context,
+                label: 'Note',
+                hint: 'Write details, supplier phone, quantities...',
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                if (widget.onDelete != null) ...[
+                  BouncyButton(
+                    onPressed: () async {
+                      await widget.onDelete!(widget.existing!.id);
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                    tintColor: const Color(0xFFEF4444),
+                    sfx: AppSfx.deleteWhoosh,
+                    child: const Icon(
+                      Icons.delete_outline,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.existing == null ? 'New Shop Note' : 'Edit Note',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Title',
-                      hintText: 'e.g. Matang Chocolate Order',
-                      filled: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _contentController,
-                    maxLines: 5,
-                    decoration: const InputDecoration(
-                      labelText: 'Note',
-                      hintText: 'Write details, supplier phone, quantities...',
-                      filled: true,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      if (widget.onDelete != null) ...[
-                        BouncyButton(
-                          onPressed: () async {
-                            await widget.onDelete!(widget.existing!.id);
-                            if (context.mounted) Navigator.of(context).pop();
-                          },
-                          tintColor: const Color(0xFFEF4444),
-                          child: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                      Expanded(
-                        child: BouncyButton(
-                          onPressed: _saving ? null : _submit,
-                          child: Text(
-                            _saving ? 'Saving...' : 'Save Note',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(width: 10),
                 ],
-              ),
+                Expanded(
+                  child: BouncyButton(
+                    onPressed: _saving ? null : _submit,
+                    child: Text(
+                      _saving ? 'Saving...' : 'Save Note',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
         ),
       ),
     );

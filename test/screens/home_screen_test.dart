@@ -4,13 +4,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shop_scan_reminder/models/product.dart';
 import 'package:shop_scan_reminder/screens/home_screen.dart';
 import 'package:shop_scan_reminder/services/product_repository.dart';
+import 'package:shop_scan_reminder/services/sfx_service.dart';
+import 'package:shop_scan_reminder/services/theme_controller.dart';
 
 void main() {
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await SfxService.instance.setEnabled(true);
+    await ThemeController.instance.setMode(ThemeMode.light, playSound: false);
   });
 
-  testWidgets('renders empty state and Add Product button', (tester) async {
+  testWidgets('renders empty state, Add Product button, and fits 360dp width',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
     await tester.pumpWidget(
       MaterialApp(
         home: HomeScreen(
@@ -21,11 +30,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Moneyzment'), findsOneWidget);
     expect(find.text('No products yet'), findsOneWidget);
     expect(find.text('Add Product'), findsOneWidget);
   });
 
-  testWidgets('renders products and filters by tag pill', (tester) async {
+  testWidgets('renders products, filters by tag pill, and toggles Dark Mode',
+      (tester) async {
     final items = [
       Product(
         id: '1',
@@ -46,10 +57,16 @@ void main() {
     ];
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(
-          repository: ProductRepository(),
-          initialProducts: items,
+      AnimatedBuilder(
+        animation: ThemeController.instance,
+        builder: (context, _) => MaterialApp(
+          theme: ThemeData.light(useMaterial3: true),
+          darkTheme: ThemeData.dark(useMaterial3: true),
+          themeMode: ThemeController.instance.mode,
+          home: HomeScreen(
+            repository: ProductRepository(),
+            initialProducts: items,
+          ),
         ),
       ),
     );
@@ -65,5 +82,10 @@ void main() {
 
     expect(find.text('chocolate'), findsOneWidget);
     expect(find.text('biscuits packet'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    await tester.pumpAndSettle();
+    expect(ThemeController.instance.mode, ThemeMode.dark);
+    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
   });
 }

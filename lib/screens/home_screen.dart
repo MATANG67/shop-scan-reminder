@@ -8,8 +8,10 @@ import '../services/invoice_repository.dart';
 import '../services/note_repository.dart';
 import '../services/notification_service.dart';
 import '../services/product_repository.dart';
+import '../services/sfx_service.dart';
 import '../services/shop_ops_repository.dart';
 import '../services/storage_repository.dart';
+import '../services/theme_controller.dart';
 import '../services/udhar_repository.dart';
 import '../services/voice_note_repository.dart';
 import '../theme/liquid_glass.dart';
@@ -93,25 +95,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openScanner(Product product) async {
     await Navigator.of(context).push(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 360),
-        pageBuilder: (c, a, b) => ScanProductScreen(
+      buildLiquidPageRoute<void>(
+        ScanProductScreen(
           product: product,
           repository: widget.repository,
         ),
-        transitionsBuilder: (c, anim, secondary, child) {
-          final curved = CurvedAnimation(
-            parent: anim,
-            curve: Curves.easeOutBack,
-          );
-          return FadeTransition(
-            opacity: anim,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-              child: child,
-            ),
-          );
-        },
       ),
     );
     await _loadProducts();
@@ -124,20 +112,20 @@ class _HomeScreenState extends State<HomeScreen> {
         .toSet()
         .toList();
 
-    await showModalBottomSheet(
+    await showLiquidModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => AddProductSheet(
         existing: existing,
         existingTags: tags,
         onSave: (p) async {
           await widget.repository.saveProduct(p);
+          SfxService.instance.playSuccess();
           await _loadProducts();
         },
         onDelete: (id) async {
           await widget.repository.deleteProduct(id);
           await NotificationService.instance.cancelForProduct(id);
+          SfxService.instance.playDelete();
           await _loadProducts();
         },
       ),
@@ -145,14 +133,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openReminderSettings() async {
-    await showModalBottomSheet(
+    await showLiquidModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => ReminderSettingsSheet(
         onBackupRestored: _loadProducts,
       ),
     );
+  }
+
+  void _selectTab(int next) {
+    if (_tabIndex == next) return;
+    setState(() => _tabIndex = next);
   }
 
   @override
@@ -162,24 +153,37 @@ class _HomeScreenState extends State<HomeScreen> {
         child: SafeArea(
           child: Stack(
             children: [
-              IndexedStack(
-                index: _tabIndex,
-                children: [
-                  _buildScanTab(),
-                  BillingScreen(
-                    invoiceRepo: _invoiceRepo,
-                    storageRepo: _storageRepo,
-                    opsRepo: _opsRepo,
-                  ),
-                  StorageScreen(repository: _storageRepo),
-                  UdharScreen(repository: _udharRepo),
-                  BusinessHubScreen(
-                    invoiceRepo: _invoiceRepo,
-                    opsRepo: _opsRepo,
-                    noteRepo: _noteRepo,
-                    voiceRepo: _voiceRepo,
-                  ),
-                ],
+              TweenAnimationBuilder<double>(
+                key: ValueKey<int>(_tabIndex),
+                tween: Tween<double>(begin: 0.96, end: 1.0),
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                builder: (context, scale, child) {
+                  final opacity = ((scale - 0.96) / 0.04).clamp(0.45, 1.0);
+                  return Opacity(
+                    opacity: opacity,
+                    child: Transform.scale(scale: scale, child: child),
+                  );
+                },
+                child: IndexedStack(
+                  index: _tabIndex,
+                  children: [
+                    _buildScanTab(),
+                    BillingScreen(
+                      invoiceRepo: _invoiceRepo,
+                      storageRepo: _storageRepo,
+                      opsRepo: _opsRepo,
+                    ),
+                    StorageScreen(repository: _storageRepo),
+                    UdharScreen(repository: _udharRepo),
+                    BusinessHubScreen(
+                      invoiceRepo: _invoiceRepo,
+                      opsRepo: _opsRepo,
+                      noteRepo: _noteRepo,
+                      voiceRepo: _voiceRepo,
+                    ),
+                  ],
+                ),
               ),
               Positioned(
                 left: 12,
@@ -187,6 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 bottom: 14,
                 child: LiquidGlassCard(
                   borderRadius: 32,
+                  blurSigma: 26,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                   child: Row(
@@ -196,31 +201,31 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: Icons.qr_code_scanner_rounded,
                         label: 'Scan',
                         selected: _tabIndex == 0,
-                        onTap: () => setState(() => _tabIndex = 0),
+                        onTap: () => _selectTab(0),
                       ),
                       _DockItem(
                         icon: Icons.receipt_long_rounded,
                         label: 'Billing',
                         selected: _tabIndex == 1,
-                        onTap: () => setState(() => _tabIndex = 1),
+                        onTap: () => _selectTab(1),
                       ),
                       _DockItem(
                         icon: Icons.warehouse_rounded,
                         label: 'Storage',
                         selected: _tabIndex == 2,
-                        onTap: () => setState(() => _tabIndex = 2),
+                        onTap: () => _selectTab(2),
                       ),
                       _DockItem(
                         icon: Icons.account_balance_wallet_rounded,
                         label: 'Udhar',
                         selected: _tabIndex == 3,
-                        onTap: () => setState(() => _tabIndex = 3),
+                        onTap: () => _selectTab(3),
                       ),
                       _DockItem(
                         icon: Icons.dashboard_customize_rounded,
                         label: 'Hub',
                         selected: _tabIndex == 4,
-                        onTap: () => setState(() => _tabIndex = 4),
+                        onTap: () => _selectTab(4),
                       ),
                     ],
                   ),
@@ -235,15 +240,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openDonateSheet() {
     const upiId = 'enterprisesm192@bpunity';
-    showModalBottomSheet<void>(
+    showLiquidModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: LiquidGlassCard(
-          padding: const EdgeInsets.all(22),
-          borderRadius: 30,
+      builder: (ctx) {
+        final p = GlassPalette.of(ctx);
+        return LiquidSheetContainer(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -251,34 +253,38 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 44,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF94A3B8).withValues(alpha: 0.45),
+                  color: p.handleBar,
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
               const SizedBox(height: 16),
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.favorite_rounded, color: Color(0xFFFF2D55), size: 24),
-                  SizedBox(width: 8),
+                  const Icon(
+                    Icons.favorite_rounded,
+                    color: Color(0xFFFF2D55),
+                    size: 24,
+                  ),
+                  const SizedBox(width: 8),
                   Text(
                     'Support Moneyzment',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
+                      color: p.textPrimary,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Scan the QR code below with any UPI app to donate.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
+                  color: p.textMuted,
                 ),
               ),
               const SizedBox(height: 16),
@@ -300,10 +306,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: BouncyButton(
                       onPressed: () async {
-                        await Clipboard.setData(const ClipboardData(text: upiId));
+                        await Clipboard.setData(
+                          const ClipboardData(text: upiId),
+                        );
+                        SfxService.instance.playSuccess();
                         if (!ctx.mounted) return;
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(content: Text('UPI ID copied: $upiId')),
+                          const SnackBar(
+                            content: Text('UPI ID copied: $upiId'),
+                          ),
                         );
                       },
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -332,10 +343,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           'upi://pay?pa=$upiId&pn=M%20Enterprises&cu=INR',
                         );
                         if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          await launchUrl(
+                            uri,
+                            mode: LaunchMode.externalApplication,
+                          );
                         } else if (ctx.mounted) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('Scan the QR code in any UPI app')),
+                            const SnackBar(
+                              content: Text('Scan the QR code in any UPI app'),
+                            ),
                           );
                         }
                       },
@@ -344,7 +360,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.favorite_rounded, color: Colors.white, size: 18),
+                          Icon(
+                            Icons.favorite_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
                           SizedBox(width: 6),
                           Text(
                             'Pay via UPI',
@@ -361,28 +381,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _buildScanTab() {
+    final p = GlassPalette.of(context);
     final tags = <String>[
       'All',
       ..._products
-          .map((p) => p.tag.trim())
+          .map((e) => e.tag.trim())
           .where((t) => t.isNotEmpty)
           .toSet(),
     ];
-    final filtered = _products.where((p) {
-      final tagOk = _selectedTag == 'All' || p.tag.trim() == _selectedTag;
+    final filtered = _products.where((e) {
+      final tagOk = _selectedTag == 'All' || e.tag.trim() == _selectedTag;
       final q = _searchQuery.trim().toLowerCase();
       final queryOk = q.isEmpty ||
-          p.name.toLowerCase().contains(q) ||
-          p.tag.toLowerCase().contains(q);
+          e.name.toLowerCase().contains(q) ||
+          e.tag.toLowerCase().contains(q);
       return tagOk && queryOk;
     }).toList();
-    final pendingCount = _products.where((p) => !p.isComplete).length;
+    final pendingCount = _products.where((e) => !e.isComplete).length;
 
     return Stack(
       children: [
@@ -395,15 +416,15 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: LiquidGlassCard(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Image.asset(
                           'assets/images/logo.png',
-                          width: 42,
-                          height: 42,
+                          width: 40,
+                          height: 40,
                           fit: BoxFit.cover,
                         ),
                       ),
@@ -412,28 +433,28 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const FittedBox(
+                            FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 'Moneyzment',
                                 style: TextStyle(
-                                  fontSize: 25,
+                                  fontSize: 24,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.6,
-                                  color: Color(0xFF0F172A),
+                                  color: p.textPrimary,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 2),
                             Text(
                               pendingCount == 0
                                   ? 'All products scanned!'
                                   : '$pendingCount item${pendingCount == 1 ? '' : 's'} waiting to scan',
-                              style: const TextStyle(
-                                fontSize: 12.5,
+                              style: TextStyle(
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569),
+                                color: p.textMuted,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -441,12 +462,29 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
+                      BouncyButton(
+                        onPressed: () =>
+                            ThemeController.instance.toggleDark(context),
+                        padding: const EdgeInsets.all(9),
+                        tintColor: p.isDark
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF1E293B),
+                        sfx: AppSfx.togglePop,
+                        child: Icon(
+                          p.isDark
+                              ? Icons.light_mode_rounded
+                              : Icons.dark_mode_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       BouncyButton(
                         onPressed: _openDonateSheet,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 10,
+                          horizontal: 9,
+                          vertical: 9,
                         ),
                         tintColor: const Color(0xFFFF2D55),
                         child: const Row(
@@ -455,7 +493,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icon(
                               Icons.favorite_rounded,
                               color: Colors.white,
-                              size: 17,
+                              size: 16,
                             ),
                             SizedBox(width: 4),
                             Text(
@@ -463,7 +501,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
+                                fontSize: 12,
                               ),
                             ),
                           ],
@@ -472,12 +510,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 6),
                       BouncyButton(
                         onPressed: _openReminderSettings,
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(9),
                         tintColor: const Color(0xFF5856D6),
                         child: const Icon(
                           Icons.shield_outlined,
                           color: Colors.white,
-                          size: 20,
+                          size: 18,
                         ),
                       ),
                     ],
@@ -494,9 +532,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: 20,
                   child: TextField(
                     onChanged: (v) => setState(() => _searchQuery = v),
-                    decoration: const InputDecoration(
-                      icon: Icon(Icons.search, color: Color(0xFF64748B)),
+                    style: TextStyle(color: p.textPrimary),
+                    decoration: InputDecoration(
+                      icon: Icon(Icons.search, color: p.textMuted),
                       hintText: 'Search products or tags...',
+                      hintStyle:
+                          TextStyle(color: p.textMuted.withValues(alpha: 0.75)),
                       border: InputBorder.none,
                     ),
                   ),
@@ -538,30 +579,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: LiquidGlassCard(
-                      child: const Column(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.qr_code_scanner_rounded,
                             size: 48,
                             color: Color(0xFF007AFF),
                           ),
-                          SizedBox(height: 12),
+                          const SizedBox(height: 12),
                           Text(
                             'No products yet',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F172A),
+                              color: p.textPrimary,
                             ),
                           ),
-                          SizedBox(height: 6),
+                          const SizedBox(height: 6),
                           Text(
                             'Tap "+ Add Product" below to add your first shop item with photo, quantity, and tag.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
-                              color: Color(0xFF475569),
+                              color: p.textMuted,
                             ),
                           ),
                         ],
@@ -632,19 +673,36 @@ class _DockItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     return BouncyButton(
       onPressed: onTap,
       isGlassContainer: false,
       borderRadius: 22,
+      sfx: AppSfx.tabSwitch,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutBack,
+        padding: EdgeInsets.symmetric(
+          horizontal: selected ? 14 : 11,
+          vertical: 8,
+        ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          color: selected
-              ? const Color(0xFF007AFF).withValues(alpha: 0.88)
-              : Colors.transparent,
+          gradient: selected
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF007AFF), Color(0xFF5856D6)],
+                )
+              : null,
+          boxShadow: [
+            if (selected)
+              BoxShadow(
+                color: const Color(0xFF007AFF).withValues(alpha: 0.32),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -652,7 +710,7 @@ class _DockItem extends StatelessWidget {
             Icon(
               icon,
               size: 20,
-              color: selected ? Colors.white : const Color(0xFF475569),
+              color: selected ? Colors.white : p.textMuted,
             ),
             if (selected) ...[
               const SizedBox(width: 6),
@@ -685,6 +743,7 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     final hasImage =
         product.imagePath.isNotEmpty && File(product.imagePath).existsSync();
 
@@ -698,13 +757,17 @@ class _ProductCard extends StatelessWidget {
             child: Container(
               width: 64,
               height: 64,
-              color: Colors.white.withValues(alpha: 0.65),
+              color: p.chipSurface,
               child: hasImage
-                  ? Image.file(File(product.imagePath), fit: BoxFit.cover)
-                  : const Icon(
+                  ? Image.file(
+                      File(product.imagePath),
+                      fit: BoxFit.cover,
+                      cacheWidth: 160,
+                    )
+                  : Icon(
                       Icons.inventory_2_rounded,
                       size: 30,
-                      color: Color(0xFF64748B),
+                      color: p.textMuted,
                     ),
             ),
           ),
@@ -715,10 +778,10 @@ class _ProductCard extends StatelessWidget {
               children: [
                 Text(
                   product.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+                    color: p.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -729,15 +792,18 @@ class _ProductCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.14),
+                      color: const Color(0xFF007AFF)
+                          .withValues(alpha: p.isDark ? 0.24 : 0.14),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       product.tag,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF0051A8),
+                        color: p.isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF0051A8),
                       ),
                     ),
                   ),
@@ -746,10 +812,10 @@ class _ProductCard extends StatelessWidget {
                   product.isComplete
                       ? 'Scanned ${product.scanned} / ${product.quantity} • Done'
                       : 'Scanned ${product.scanned} • Qty ${product.quantity}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF475569),
+                    color: p.textMuted,
                   ),
                 ),
               ],

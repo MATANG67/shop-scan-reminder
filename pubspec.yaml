@@ -39,3 +39,4 @@ flutter:
   assets:
     - assets/images/logo.png
     - assets/images/donate_qr.jpg
+    - assets/sfx/

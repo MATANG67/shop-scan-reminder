@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/pin_security_service.dart';
+import '../services/sfx_service.dart';
 import '../theme/liquid_glass.dart';
 
 class PinLockScreen extends StatefulWidget {
@@ -29,8 +30,10 @@ class _PinLockScreenState extends State<PinLockScreen> {
     if (_entered.length == 4) {
       final ok = await widget.securityService.verifyPin(_entered);
       if (ok) {
+        SfxService.instance.playSuccess();
         widget.onUnlocked();
       } else if (mounted) {
+        SfxService.instance.playScanError();
         setState(() {
           _error = true;
           _entered = '';
@@ -49,6 +52,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     return Scaffold(
       body: AuroraBackground(
         child: SafeArea(
@@ -66,12 +70,12 @@ class _PinLockScreenState extends State<PinLockScreen> {
                       color: Color(0xFF007AFF),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Shop Security Lock',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
+                        color: p.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -80,9 +84,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                        color: _error
-                            ? const Color(0xFFEF4444)
-                            : const Color(0xFF475569),
+                        color: _error ? const Color(0xFFEF4444) : p.textMuted,
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -101,10 +103,10 @@ class _PinLockScreenState extends State<PinLockScreen> {
                                 ? (_error
                                     ? const Color(0xFFEF4444)
                                     : const Color(0xFF007AFF))
-                                : Colors.white.withValues(alpha: 0.7),
+                                : p.chipSurface,
                             border: Border.all(
                               color: const Color(0xFF007AFF)
-                                  .withValues(alpha: 0.4),
+                                  .withValues(alpha: 0.45),
                             ),
                           ),
                         );
@@ -118,7 +120,17 @@ class _PinLockScreenState extends State<PinLockScreen> {
                         runSpacing: 14,
                         alignment: WrapAlignment.center,
                         children: [
-                          for (final d in ['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+                          for (final d in [
+                            '1',
+                            '2',
+                            '3',
+                            '4',
+                            '5',
+                            '6',
+                            '7',
+                            '8',
+                            '9',
+                          ])
                             _PinKey(label: d, onTap: () => _onDigit(d)),
                           const SizedBox(width: 64, height: 56),
                           _PinKey(label: '0', onTap: () => _onDigit('0')),
@@ -130,8 +142,11 @@ class _PinLockScreenState extends State<PinLockScreen> {
                               tintColor: const Color(0xFF64748B),
                               padding: EdgeInsets.zero,
                               child: const Center(
-                                child: Icon(Icons.backspace_outlined,
-                                    color: Colors.white, size: 20),
+                                child: Icon(
+                                  Icons.backspace_outlined,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
                               ),
                             ),
                           ),
@@ -157,6 +172,7 @@ class _PinKey extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     return SizedBox(
       width: 64,
       height: 56,
@@ -170,10 +186,10 @@ class _PinKey extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
+                color: p.textPrimary,
               ),
             ),
           ),

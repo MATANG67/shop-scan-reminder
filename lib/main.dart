@@ -6,6 +6,8 @@ import 'services/background_reminder_worker.dart';
 import 'services/notification_service.dart';
 import 'services/pin_security_service.dart';
 import 'services/product_repository.dart';
+import 'services/sfx_service.dart';
+import 'services/theme_controller.dart';
 import 'widgets/shutter_lift_overlay.dart';
 
 void main() {
@@ -18,6 +20,17 @@ void main() {
     return true;
   };
   runApp(const ShopScanApp());
+}
+
+class _BouncyScrollBehavior extends MaterialScrollBehavior {
+  const _BouncyScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    );
+  }
 }
 
 class ShopScanApp extends StatefulWidget {
@@ -47,6 +60,9 @@ class _ShopScanAppState extends State<ShopScanApp> {
   }
 
   Future<void> _checkPinAndInit() async {
+    await ThemeController.instance.load();
+    await SfxService.instance.init();
+
     try {
       final hasPin = await _pinService.isPinEnabled();
       if (hasPin && mounted) {
@@ -67,27 +83,61 @@ class _ShopScanAppState extends State<ShopScanApp> {
     }
   }
 
+  ThemeData _buildTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF007AFF),
+      brightness: brightness,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      fontFamily: 'Roboto',
+      dialogTheme: DialogThemeData(
+        backgroundColor: isDark
+            ? const Color(0xFF131B2E).withValues(alpha: 0.96)
+            : Colors.white.withValues(alpha: 0.96),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor:
+            isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Moneyzment',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF007AFF),
-        ),
-        fontFamily: 'Roboto',
-      ),
-      home: _locked
-          ? PinLockScreen(
-              securityService: _pinService,
-              onUnlocked: () => setState(() => _locked = false),
-            )
-          : ShutterLiftOverlay(
-              enabled: widget.enableBackgroundInit,
-              child: HomeScreen(repository: ProductRepository()),
-            ),
+    return AnimatedBuilder(
+      animation: ThemeController.instance,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Moneyzment',
+          debugShowCheckedModeBanner: false,
+          scrollBehavior: const _BouncyScrollBehavior(),
+          theme: _buildTheme(Brightness.light),
+          darkTheme: _buildTheme(Brightness.dark),
+          themeMode: ThemeController.instance.mode,
+          themeAnimationDuration: const Duration(milliseconds: 360),
+          themeAnimationCurve: Curves.easeOutCubic,
+          home: _locked
+              ? PinLockScreen(
+                  securityService: _pinService,
+                  onUnlocked: () => setState(() => _locked = false),
+                )
+              : ShutterLiftOverlay(
+                  enabled: widget.enableBackgroundInit,
+                  child: HomeScreen(repository: ProductRepository()),
+                ),
+        );
+      },
     );
   }
 }

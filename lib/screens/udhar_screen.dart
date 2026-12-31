@@ -1,10 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../models/udhar_entry.dart';
 import '../services/invoice_repository.dart';
+import '../services/sfx_service.dart';
 import '../services/udhar_repository.dart';
 import '../theme/liquid_glass.dart';
 
@@ -45,20 +45,20 @@ class _UdharScreenState extends State<UdharScreen> {
   }
 
   Future<void> _openEditor([UdharEntry? existing]) async {
-    await showModalBottomSheet(
+    await showLiquidModalSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _UdharEditorSheet(
         existing: existing,
         onSave: (entry) async {
           await widget.repository.saveEntry(entry);
+          SfxService.instance.playSuccess();
           await _load();
         },
         onDelete: existing == null
             ? null
             : (id) async {
                 await widget.repository.deleteEntry(id);
+                SfxService.instance.playDelete();
                 await _load();
               },
       ),
@@ -66,6 +66,7 @@ class _UdharScreenState extends State<UdharScreen> {
   }
 
   Future<void> _openPaymentDialog(UdharEntry entry) async {
+    SfxService.instance.playSheetOpen();
     final controller =
         TextEditingController(text: _fmtRupees(entry.remainingAmount));
     final paid = await showDialog<double>(
@@ -98,12 +99,14 @@ class _UdharScreenState extends State<UdharScreen> {
     controller.dispose();
     if (paid != null && paid > 0) {
       await widget.repository.recordPayment(entry.id, paid);
+      SfxService.instance.playCashRegister();
       await _load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     final totalDue =
         _entries.fold<double>(0, (sum, e) => sum + e.remainingAmount);
     final totalPaid = _entries.fold<double>(0, (sum, e) => sum + e.paidAmount);
@@ -142,22 +145,22 @@ class _UdharScreenState extends State<UdharScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Udhar Khata',
                               style: TextStyle(
                                 fontSize: 26,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.5,
-                                color: Color(0xFF0F172A),
+                                color: p.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Due: ₹${_fmtRupees(totalDue)} • Paid: ₹${_fmtRupees(totalPaid)}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569),
+                                color: p.textMuted,
                               ),
                             ),
                           ],
@@ -199,9 +202,12 @@ class _UdharScreenState extends State<UdharScreen> {
               borderRadius: 20,
               child: TextField(
                 onChanged: (v) => setState(() => _query = v),
-                decoration: const InputDecoration(
-                  icon: Icon(Icons.search, color: Color(0xFF64748B)),
+                style: TextStyle(color: p.textPrimary),
+                decoration: InputDecoration(
+                  icon: Icon(Icons.search, color: p.textMuted),
                   hintText: 'Search person name or phone...',
+                  hintStyle:
+                      TextStyle(color: p.textMuted.withValues(alpha: 0.75)),
                   border: InputBorder.none,
                 ),
               ),
@@ -243,30 +249,30 @@ class _UdharScreenState extends State<UdharScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: LiquidGlassCard(
-                  child: const Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.account_balance_wallet_outlined,
                         size: 48,
                         color: Color(0xFF007AFF),
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       Text(
                         'No Udhar entries yet',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: p.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
                         'Tap "Add Udhar" to track customer debt, paid rupees, recovery date, and contact number.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: Color(0xFF475569),
+                          color: p.textMuted,
                         ),
                       ),
                     ],
@@ -295,10 +301,10 @@ class _UdharScreenState extends State<UdharScreen> {
                           Expanded(
                             child: Text(
                               entry.customerName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF0F172A),
+                                color: p.textPrimary,
                               ),
                             ),
                           ),
@@ -310,12 +316,12 @@ class _UdharScreenState extends State<UdharScreen> {
                             decoration: BoxDecoration(
                               color: entry.isSettled
                                   ? const Color(0xFF10B981)
-                                      .withValues(alpha: 0.18)
+                                      .withValues(alpha: 0.20)
                                   : (overdue
                                       ? const Color(0xFFEF4444)
-                                          .withValues(alpha: 0.18)
+                                          .withValues(alpha: 0.20)
                                       : const Color(0xFFF59E0B)
-                                          .withValues(alpha: 0.18)),
+                                          .withValues(alpha: 0.20)),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
@@ -328,10 +334,12 @@ class _UdharScreenState extends State<UdharScreen> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: entry.isSettled
-                                    ? const Color(0xFF047857)
+                                    ? p.successText
                                     : (overdue
-                                        ? const Color(0xFFB91C1C)
-                                        : const Color(0xFFB45309)),
+                                        ? p.dangerText
+                                        : (p.isDark
+                                            ? const Color(0xFFFCD34D)
+                                            : const Color(0xFFB45309))),
                               ),
                             ),
                           ),
@@ -340,10 +348,10 @@ class _UdharScreenState extends State<UdharScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Debt: ₹${_fmtRupees(entry.debtAmount)}  •  Paid: ₹${_fmtRupees(entry.paidAmount)}  •  Remaining: ₹${_fmtRupees(entry.remainingAmount)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF334155),
+                          color: p.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -352,9 +360,7 @@ class _UdharScreenState extends State<UdharScreen> {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: overdue
-                              ? const Color(0xFFB91C1C)
-                              : const Color(0xFF475569),
+                          color: overdue ? p.dangerText : p.textMuted,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -365,6 +371,7 @@ class _UdharScreenState extends State<UdharScreen> {
                             Expanded(
                               child: GestureDetector(
                                 onTap: () {
+                                  SfxService.instance.playSuccess();
                                   Clipboard.setData(
                                     ClipboardData(text: entry.contactNumber),
                                   );
@@ -382,26 +389,30 @@ class _UdharScreenState extends State<UdharScreen> {
                                     vertical: 7,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF007AFF)
-                                        .withValues(alpha: 0.12),
+                                    color: const Color(0xFF007AFF).withValues(
+                                        alpha: p.isDark ? 0.24 : 0.12),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.phone_outlined,
                                         size: 15,
-                                        color: Color(0xFF0051A8),
+                                        color: p.isDark
+                                            ? const Color(0xFF60A5FA)
+                                            : const Color(0xFF0051A8),
                                       ),
                                       const SizedBox(width: 6),
                                       Flexible(
                                         child: Text(
                                           'Due Contact: ${entry.contactNumber}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w700,
-                                            color: Color(0xFF0051A8),
+                                            color: p.isDark
+                                                ? const Color(0xFF60A5FA)
+                                                : const Color(0xFF0051A8),
                                           ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -419,8 +430,7 @@ class _UdharScreenState extends State<UdharScreen> {
                               onPressed: () async {
                                 final shop =
                                     await InvoiceRepository().getShopName();
-                                final amt =
-                                    _fmtRupees(entry.remainingAmount);
+                                final amt = _fmtRupees(entry.remainingAmount);
                                 final msg =
                                     'Hi ${entry.customerName}, gentle reminder from $shop: ₹$amt Udhar is due (Recovery date: ${entry.formattedRecoveryDate}).';
                                 final phone = entry.contactNumber
@@ -563,183 +573,169 @@ class _UdharEditorSheetState extends State<_UdharEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     final d = _recoveryDate.day.toString().padLeft(2, '0');
     final m = _recoveryDate.month.toString().padLeft(2, '0');
     final y = _recoveryDate.year.toString();
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.84),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(32)),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.88),
-                width: 1.4,
+    return LiquidSheetContainer(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: p.handleBar,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
               ),
-            ),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(height: 16),
+              Text(
+                widget.existing == null ? 'Add Udhar' : 'Edit Udhar',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: p.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _nameController,
+                style: TextStyle(color: p.textPrimary),
+                decoration: glassInputDecoration(
+                  context,
+                  label: 'Person Name',
+                  hint: 'e.g. Donat trunk',
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Enter person name' : null,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _debtController,
+                      style: TextStyle(color: p.textPrimary),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: glassInputDecoration(
+                        context,
+                        label: 'Debt (₹)',
+                        hint: '10',
+                        prefixText: '₹ ',
+                      ),
+                      validator: (v) {
+                        final n = double.tryParse(v?.trim() ?? '');
+                        if (n == null || n <= 0) return 'Enter debt';
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _paidController,
+                      style: TextStyle(color: p.textPrimary),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: glassInputDecoration(
+                        context,
+                        label: 'Paid (₹)',
+                        hint: '0',
+                        prefixText: '₹ ',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              LiquidGlassCard(
+                onTap: _pickDate,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                child: Row(
                   children: [
-                    Center(
-                      child: Container(
-                        width: 42,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(99),
+                    const Icon(
+                      Icons.calendar_today,
+                      size: 18,
+                      color: Color(0xFF007AFF),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Recovery Date: $d/$m/$y',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: p.textPrimary,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      widget.existing == null ? 'Add Udhar' : 'Edit Udhar',
-                      style: const TextStyle(
-                        fontSize: 22,
+                    const Text(
+                      'Change',
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
+                        color: Color(0xFF007AFF),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Person Name',
-                        hintText: 'e.g. Donat trunk',
-                        filled: true,
-                      ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Enter person name'
-                          : null,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _debtController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true),
-                            decoration: const InputDecoration(
-                              labelText: 'Debt (₹)',
-                              hintText: '10',
-                              prefixText: '₹ ',
-                              filled: true,
-                            ),
-                            validator: (v) {
-                              final n = double.tryParse(v?.trim() ?? '');
-                              if (n == null || n <= 0) return 'Enter debt';
-                              return null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _paidController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true),
-                            decoration: const InputDecoration(
-                              labelText: 'Paid (₹)',
-                              hintText: '0',
-                              prefixText: '₹ ',
-                              filled: true,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    LiquidGlassCard(
-                      onTap: _pickDate,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.calendar_today,
-                              size: 18, color: Color(0xFF007AFF)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Recovery Date: $d/$m/$y',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                          const Text(
-                            'Change',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF007AFF),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _contactController,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Contact No (if due)',
-                        hintText: 'e.g. 123456789',
-                        prefixIcon: Icon(Icons.phone_outlined),
-                        filled: true,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        if (widget.onDelete != null) ...[
-                          BouncyButton(
-                            onPressed: () async {
-                              await widget.onDelete!(widget.existing!.id);
-                              if (context.mounted) Navigator.of(context).pop();
-                            },
-                            tintColor: const Color(0xFFEF4444),
-                            child: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        Expanded(
-                          child: BouncyButton(
-                            onPressed: _saving ? null : _submit,
-                            child: Text(
-                              _saving ? 'Saving...' : 'Save Udhar',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _contactController,
+                style: TextStyle(color: p.textPrimary),
+                keyboardType: TextInputType.phone,
+                decoration: glassInputDecoration(
+                  context,
+                  label: 'Contact No (if due)',
+                  hint: 'e.g. 123456789',
+                ).copyWith(prefixIcon: const Icon(Icons.phone_outlined)),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  if (widget.onDelete != null) ...[
+                    BouncyButton(
+                      onPressed: () async {
+                        await widget.onDelete!(widget.existing!.id);
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      tintColor: const Color(0xFFEF4444),
+                      sfx: AppSfx.deleteWhoosh,
+                      child: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: BouncyButton(
+                      onPressed: _saving ? null : _submit,
+                      child: Text(
+                        _saving ? 'Saving...' : 'Save Udhar',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

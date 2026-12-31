@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
 import '../models/voice_note.dart';
+import '../services/sfx_service.dart';
 import '../services/voice_note_repository.dart';
 import '../theme/liquid_glass.dart';
 
@@ -77,6 +78,7 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
           durationSeconds: duration,
         );
         await widget.repository.saveNote(note);
+        SfxService.instance.playSuccess();
         await _load();
       }
       return;
@@ -84,6 +86,7 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
 
     final perm = await Permission.microphone.request();
     if (!perm.isGranted) {
+      SfxService.instance.playScanError();
       if (mounted) {
         setState(() {
           _status = 'Microphone permission needed to record voice notes.';
@@ -98,6 +101,7 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
     final filePath = '${voiceDir.path}/${const Uuid().v4()}.m4a';
 
     await _recorder.start(const RecordConfig(), path: filePath);
+    SfxService.instance.playToggle();
     _recordTimer?.cancel();
     _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _recordSeconds++);
@@ -116,6 +120,7 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
       return;
     }
     if (!File(note.filePath).existsSync()) {
+      SfxService.instance.playScanError();
       setState(() => _status = 'Audio file not found.');
       return;
     }
@@ -132,6 +137,7 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = GlassPalette.of(context);
     return CustomScrollView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
@@ -147,7 +153,7 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -157,16 +163,16 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
                                 fontSize: 26,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.5,
-                                color: Color(0xFF0F172A),
+                                color: p.textPrimary,
                               ),
                             ),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 4),
                             Text(
                               'Quick voice memos for stock & orders',
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569),
+                                color: p.textMuted,
                               ),
                             ),
                           ],
@@ -231,30 +237,30 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: LiquidGlassCard(
-                  child: const Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.graphic_eq_rounded,
                         size: 48,
                         color: Color(0xFF007AFF),
                       ),
-                      SizedBox(height: 12),
+                      const SizedBox(height: 12),
                       Text(
                         'No voice notes yet',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: p.textPrimary,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
                         'Tap Record to save quick hands-free shop reminders.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: Color(0xFF475569),
+                          color: p.textMuted,
                         ),
                       ),
                     ],
@@ -294,19 +300,19 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
                           children: [
                             Text(
                               note.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: p.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Duration ${_formatDuration(note.durationSeconds)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569),
+                                color: p.textMuted,
                               ),
                             ),
                           ],
@@ -319,6 +325,7 @@ class _VoiceNotesScreenState extends State<VoiceNotesScreen> {
                             _playingId = null;
                           }
                           await widget.repository.deleteNote(note.id);
+                          SfxService.instance.playDelete();
                           await _load();
                         },
                         icon: const Icon(
