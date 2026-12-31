@@ -6,16 +6,17 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppSfx {
-  shutterOpen('sfx/shutter_open.wav', 0.85),
-  tapClick('sfx/tap_click.wav', 0.55),
-  tabSwitch('sfx/tab_switch.wav', 0.65),
-  sheetOpen('sfx/sheet_open.wav', 0.65),
-  togglePop('sfx/toggle_pop.wav', 0.65),
-  scanMatch('sfx/scan_match.wav', 0.90),
-  scanError('sfx/scan_error.wav', 0.85),
-  successChime('sfx/success_chime.wav', 0.85),
-  cashRegister('sfx/cash_register.wav', 0.90),
-  deleteWhoosh('sfx/delete_whoosh.wav', 0.70);
+  shutterOpen('sfx/shutter_open.mp3', 0.85),
+  tapClick('sfx/tap_click.mp3', 0.55),
+  tabSwitch('sfx/tab_switch.mp3', 0.65),
+  sheetOpen('sfx/sheet_open.mp3', 0.65),
+  togglePop('sfx/toggle_pop.mp3', 0.65),
+  scanMatch('sfx/scan_match.mp3', 0.90),
+  scanError('sfx/scan_error.mp3', 0.85),
+  successChime('sfx/success_chime.mp3', 0.85),
+  cashRegister('sfx/cash_register.mp3', 0.90),
+  deleteWhoosh('sfx/delete_whoosh.mp3', 0.70),
+  cameraShutter('sfx/camera_shutter.mp3', 0.80);
 
   final String assetPath;
   final double defaultVolume;
@@ -100,6 +101,7 @@ class SfxService {
         switch (sfx) {
           case AppSfx.tapClick:
           case AppSfx.togglePop:
+          case AppSfx.cameraShutter:
             HapticFeedback.selectionClick();
             break;
           case AppSfx.tabSwitch:
@@ -146,4 +148,5 @@ class SfxService {
   void playSuccess() => unawaited(play(AppSfx.successChime));
   void playCashRegister() => unawaited(play(AppSfx.cashRegister));
   void playDelete() => unawaited(play(AppSfx.deleteWhoosh));
+  void playCameraShutter() => unawaited(play(AppSfx.cameraShutter));
 }

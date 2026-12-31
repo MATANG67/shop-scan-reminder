@@ -12,6 +12,7 @@ class GlassPalette {
   final Color cardFillStrong;
   final Color borderLight;
   final Color specularEdge;
+  final Color specularSubtle;
   final Color shadowColor;
   final Color fieldFill;
   final Color fieldBorder;
@@ -31,6 +32,7 @@ class GlassPalette {
     required this.cardFillStrong,
     required this.borderLight,
     required this.specularEdge,
+    required this.specularSubtle,
     required this.shadowColor,
     required this.fieldFill,
     required this.fieldBorder,
@@ -48,41 +50,43 @@ class GlassPalette {
       return GlassPalette._(
         isDark: true,
         textPrimary: const Color(0xFFF8FAFC),
-        textSecondary: const Color(0xFFCBD5E1),
-        textMuted: const Color(0xFF94A3B8),
-        cardFill: const Color(0xFF131B2E).withValues(alpha: 0.72),
-        cardFillStrong: const Color(0xFF1A243C).withValues(alpha: 0.84),
-        borderLight: Colors.white.withValues(alpha: 0.16),
-        specularEdge: Colors.white.withValues(alpha: 0.24),
-        shadowColor: Colors.black.withValues(alpha: 0.45),
-        fieldFill: const Color(0xFF1E293B).withValues(alpha: 0.72),
-        fieldBorder: Colors.white.withValues(alpha: 0.18),
-        handleBar: Colors.white.withValues(alpha: 0.26),
-        ringTrack: Colors.white.withValues(alpha: 0.16),
+        textSecondary: const Color(0xFFE2E8F0),
+        textMuted: const Color(0xFFA5B4FC),
+        cardFill: const Color(0xFF0F172A).withValues(alpha: 0.42),
+        cardFillStrong: const Color(0xFF162038).withValues(alpha: 0.68),
+        borderLight: Colors.white.withValues(alpha: 0.24),
+        specularEdge: Colors.white.withValues(alpha: 0.44),
+        specularSubtle: Colors.white.withValues(alpha: 0.12),
+        shadowColor: Colors.black.withValues(alpha: 0.50),
+        fieldFill: const Color(0xFF1E293B).withValues(alpha: 0.52),
+        fieldBorder: Colors.white.withValues(alpha: 0.22),
+        handleBar: Colors.white.withValues(alpha: 0.30),
+        ringTrack: Colors.white.withValues(alpha: 0.18),
         dangerText: const Color(0xFFFCA5A5),
         successText: const Color(0xFF6EE7B7),
-        sheetSurface: const Color(0xFF0F172A).withValues(alpha: 0.88),
-        chipSurface: const Color(0xFF1E293B).withValues(alpha: 0.65),
+        sheetSurface: const Color(0xFF0B1224).withValues(alpha: 0.84),
+        chipSurface: Colors.white.withValues(alpha: 0.12),
       );
     }
     return GlassPalette._(
       isDark: false,
       textPrimary: const Color(0xFF0F172A),
-      textSecondary: const Color(0xFF334155),
-      textMuted: const Color(0xFF475569),
-      cardFill: Colors.white.withValues(alpha: 0.60),
-      cardFillStrong: Colors.white.withValues(alpha: 0.82),
-      borderLight: Colors.white.withValues(alpha: 0.78),
-      specularEdge: Colors.white.withValues(alpha: 0.92),
-      shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.08),
-      fieldFill: Colors.white.withValues(alpha: 0.74),
-      fieldBorder: Colors.white.withValues(alpha: 0.90),
-      handleBar: Colors.black.withValues(alpha: 0.16),
-      ringTrack: Colors.white.withValues(alpha: 0.55),
+      textSecondary: const Color(0xFF1E293B),
+      textMuted: const Color(0xFF334155),
+      cardFill: Colors.white.withValues(alpha: 0.34),
+      cardFillStrong: Colors.white.withValues(alpha: 0.62),
+      borderLight: Colors.white.withValues(alpha: 0.72),
+      specularEdge: Colors.white.withValues(alpha: 0.88),
+      specularSubtle: Colors.white.withValues(alpha: 0.28),
+      shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.10),
+      fieldFill: Colors.white.withValues(alpha: 0.48),
+      fieldBorder: Colors.white.withValues(alpha: 0.78),
+      handleBar: Colors.black.withValues(alpha: 0.18),
+      ringTrack: Colors.white.withValues(alpha: 0.45),
       dangerText: const Color(0xFF7F1D1D),
       successText: const Color(0xFF065F46),
-      sheetSurface: Colors.white.withValues(alpha: 0.86),
-      chipSurface: Colors.white.withValues(alpha: 0.58),
+      sheetSurface: Colors.white.withValues(alpha: 0.78),
+      chipSurface: Colors.white.withValues(alpha: 0.36),
     );
   }
 }
@@ -105,19 +109,19 @@ InputDecoration glassInputDecoration(
     labelStyle: TextStyle(color: p.textMuted, fontWeight: FontWeight.w600),
     hintStyle: TextStyle(color: p.textMuted.withValues(alpha: 0.7)),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       borderSide: BorderSide(color: p.fieldBorder),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       borderSide: const BorderSide(color: Color(0xFF007AFF), width: 1.6),
     ),
     errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.4),
     ),
     focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.6),
     ),
   );
@@ -175,9 +179,9 @@ class LiquidSheetContainer extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+          filter: ImageFilter.blur(sigmaX: 34, sigmaY: 34),
           child: Container(
             padding: padding,
             decoration: BoxDecoration(
@@ -186,21 +190,21 @@ class LiquidSheetContainer extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: p.isDark
                     ? [
-                        const Color(0xFF162038).withValues(alpha: 0.90),
-                        const Color(0xFF0B1120).withValues(alpha: 0.92),
+                        const Color(0xFF141E36).withValues(alpha: 0.84),
+                        const Color(0xFF0A1020).withValues(alpha: 0.88),
                       ]
                     : [
-                        Colors.white.withValues(alpha: 0.90),
-                        const Color(0xFFF1F5FF).withValues(alpha: 0.86),
+                        Colors.white.withValues(alpha: 0.84),
+                        const Color(0xFFECF2FF).withValues(alpha: 0.78),
                       ],
               ),
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(34)),
-              border: Border.all(color: p.specularEdge, width: 1.4),
+                  const BorderRadius.vertical(top: Radius.circular(36)),
+              border: Border.all(color: p.specularEdge, width: 1.5),
               boxShadow: [
                 BoxShadow(
                   color: p.shadowColor,
-                  blurRadius: 32,
+                  blurRadius: 34,
                   offset: const Offset(0, -10),
                 ),
               ],
@@ -230,18 +234,18 @@ class AuroraBackground extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: isDark
               ? const [
-                  Color(0xFF040712),
-                  Color(0xFF0B132B),
-                  Color(0xFF150E2E),
-                  Color(0xFF071622),
+                  Color(0xFF030718),
+                  Color(0xFF0B1538),
+                  Color(0xFF1A0F3C),
+                  Color(0xFF051A2B),
                 ]
               : const [
-                  Color(0xFFE8F1FF),
-                  Color(0xFFF3EBFF),
-                  Color(0xFFE6FAFF),
-                  Color(0xFFFFF0F5),
+                  Color(0xFFCDE2FF),
+                  Color(0xFFE3D4FF),
+                  Color(0xFFC6F4FF),
+                  Color(0xFFFFD8EC),
                 ],
-          stops: const [0.0, 0.35, 0.72, 1.0],
+          stops: const [0.0, 0.34, 0.68, 1.0],
         ),
       ),
       child: Stack(
@@ -251,47 +255,58 @@ class AuroraBackground extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned(
-                    top: -90,
-                    left: -60,
+                    top: -85,
+                    left: -55,
                     child: _GlowOrb(
-                      size: 310,
+                      size: 340,
                       color: (isDark
                               ? const Color(0xFF2563EB)
-                              : const Color(0xFF60A5FA))
-                          .withValues(alpha: isDark ? 0.34 : 0.32),
+                              : const Color(0xFF3B82F6))
+                          .withValues(alpha: isDark ? 0.44 : 0.46),
                     ),
                   ),
                   Positioned(
-                    top: 150,
-                    right: -85,
+                    top: 120,
+                    right: -75,
                     child: _GlowOrb(
-                      size: 280,
+                      size: 300,
                       color: (isDark
-                              ? const Color(0xFF7C3AED)
-                              : const Color(0xFFA78BFA))
-                          .withValues(alpha: isDark ? 0.30 : 0.28),
+                              ? const Color(0xFF8B5CF6)
+                              : const Color(0xFF9333EA))
+                          .withValues(alpha: isDark ? 0.38 : 0.34),
                     ),
                   ),
                   Positioned(
-                    bottom: -80,
-                    left: 24,
+                    top: 320,
+                    left: 40,
                     child: _GlowOrb(
-                      size: 320,
+                      size: 260,
                       color: (isDark
-                              ? const Color(0xFF059669)
+                              ? const Color(0xFF06B6D4)
+                              : const Color(0xFF0EA5E9))
+                          .withValues(alpha: isDark ? 0.30 : 0.32),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -70,
+                    left: -20,
+                    child: _GlowOrb(
+                      size: 330,
+                      color: (isDark
+                              ? const Color(0xFF10B981)
                               : const Color(0xFF34D399))
-                          .withValues(alpha: isDark ? 0.24 : 0.22),
+                          .withValues(alpha: isDark ? 0.30 : 0.34),
                     ),
                   ),
                   Positioned(
-                    bottom: 180,
-                    right: 20,
+                    bottom: 130,
+                    right: -20,
                     child: _GlowOrb(
-                      size: 210,
+                      size: 260,
                       color: (isDark
-                              ? const Color(0xFF0EA5E9)
-                              : const Color(0xFFF472B6))
-                          .withValues(alpha: isDark ? 0.16 : 0.18),
+                              ? const Color(0xFFEC4899)
+                              : const Color(0xFFF43F5E))
+                          .withValues(alpha: isDark ? 0.24 : 0.30),
                     ),
                   ),
                 ],
@@ -340,10 +355,10 @@ class LiquidGlassCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding,
-    this.borderRadius = 26,
+    this.borderRadius = 28,
     this.tintColor,
     this.onTap,
-    this.blurSigma = 22,
+    this.blurSigma = 28,
   });
 
   @override
@@ -356,41 +371,47 @@ class LiquidGlassCard extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
           child: Container(
-            padding: padding ?? const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(borderRadius),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  baseFill.withValues(
-                    alpha: (baseFill.a * (p.isDark ? 1.18 : 1.15))
-                        .clamp(0.0, 0.88),
-                  ),
-                  baseFill.withValues(
-                    alpha: (baseFill.a * (p.isDark ? 0.85 : 0.72))
-                        .clamp(0.0, 0.78),
-                  ),
+                  p.specularEdge,
+                  p.specularSubtle,
+                  p.specularEdge.withValues(alpha: p.isDark ? 0.22 : 0.45),
                 ],
-              ),
-              border: Border.all(
-                width: 1.35,
-                color: p.specularEdge,
               ),
               boxShadow: [
                 BoxShadow(
                   color: p.shadowColor,
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: p.isDark ? 0.08 : 0.45),
-                  blurRadius: 6,
-                  offset: const Offset(0, -1),
+                  blurRadius: 26,
+                  offset: const Offset(0, 12),
                 ),
               ],
             ),
-            child: child,
+            padding: const EdgeInsets.all(1.35),
+            child: Container(
+              padding: padding ?? const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(borderRadius - 1.35),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    baseFill.withValues(
+                      alpha: (baseFill.a * (p.isDark ? 1.25 : 1.35))
+                          .clamp(0.0, 0.78),
+                    ),
+                    baseFill.withValues(
+                      alpha: (baseFill.a * (p.isDark ? 0.78 : 0.68))
+                          .clamp(0.0, 0.64),
+                    ),
+                  ],
+                ),
+              ),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -420,7 +441,7 @@ class BouncyButton extends StatefulWidget {
     super.key,
     required this.child,
     this.onPressed,
-    this.borderRadius = 22,
+    this.borderRadius = 999,
     this.tintColor,
     this.padding,
     this.isGlassContainer = true,
@@ -465,52 +486,56 @@ class _BouncyButtonState extends State<BouncyButton>
   @override
   Widget build(BuildContext context) {
     final p = GlassPalette.of(context);
+    final disabled = widget.onPressed == null;
+    final tint = widget.tintColor ?? const Color(0xFF007AFF);
+
     final content = widget.isGlassContainer
         ? RepaintBoundary(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(widget.borderRadius),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: Container(
-                  padding: widget.padding ??
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(widget.borderRadius),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        (widget.tintColor ?? const Color(0xFF007AFF))
-                            .withValues(alpha: 0.90),
-                        (widget.tintColor ?? const Color(0xFF5856D6))
-                            .withValues(alpha: 0.80),
+            child: Opacity(
+              opacity: disabled ? 0.45 : 1.0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(widget.borderRadius),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    padding: widget.padding ??
+                        const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(widget.borderRadius),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          tint.withValues(alpha: 0.88),
+                          tint.withValues(alpha: 0.72),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: Colors.white
+                            .withValues(alpha: p.isDark ? 0.36 : 0.70),
+                        width: 1.3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: tint.withValues(alpha: p.isDark ? 0.42 : 0.30),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
                       ],
                     ),
-                    border: Border.all(
-                      color:
-                          Colors.white.withValues(alpha: p.isDark ? 0.32 : 0.62),
-                      width: 1.25,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (widget.tintColor ?? const Color(0xFF007AFF))
-                            .withValues(alpha: p.isDark ? 0.38 : 0.28),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
+                    child: widget.child,
                   ),
-                  child: widget.child,
                 ),
               ),
             ),
           )
-        : widget.child;
+        : Opacity(opacity: disabled ? 0.45 : 1.0, child: widget.child);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onPressed == null ? null : (_) => _animateTo(0.92),
-      onTapUp: widget.onPressed == null
+      onTapDown: disabled ? null : (_) => _animateTo(0.92),
+      onTapUp: disabled
           ? null
           : (_) {
               _animateTo(1.0);
@@ -519,7 +544,7 @@ class _BouncyButtonState extends State<BouncyButton>
               }
               widget.onPressed?.call();
             },
-      onTapCancel: widget.onPressed == null ? null : () => _animateTo(1.0),
+      onTapCancel: disabled ? null : () => _animateTo(1.0),
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {
@@ -564,14 +589,14 @@ class LiquidGlassPill extends StatelessWidget {
           color: selected ? activeColor.withValues(alpha: 0.90) : p.chipSurface,
           border: Border.all(
             color: selected
-                ? Colors.white.withValues(alpha: p.isDark ? 0.35 : 0.72)
+                ? Colors.white.withValues(alpha: p.isDark ? 0.45 : 0.78)
                 : p.specularEdge,
-            width: 1.2,
+            width: 1.25,
           ),
           boxShadow: [
             if (selected)
               BoxShadow(
-                color: activeColor.withValues(alpha: 0.28),
+                color: activeColor.withValues(alpha: 0.30),
                 blurRadius: 14,
                 offset: const Offset(0, 4),
               ),

@@ -10,6 +10,7 @@ import '../services/notification_service.dart';
 import '../services/product_repository.dart';
 import '../services/sfx_service.dart';
 import '../services/shop_ops_repository.dart';
+import '../services/shop_pulse_service.dart';
 import '../services/storage_repository.dart';
 import '../services/theme_controller.dart';
 import '../services/udhar_repository.dart';
@@ -55,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    ShopPulseService.instance.load();
     if (widget.initialProducts != null) {
       _products = List.of(widget.initialProducts!);
       _loading = false;
@@ -386,6 +388,141 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openShopPulseSheet() {
+    showLiquidModalSheet<void>(
+      context: context,
+      builder: (ctx) => AnimatedBuilder(
+        animation: ShopPulseService.instance,
+        builder: (ctx, _) {
+          final p = GlassPalette.of(ctx);
+          final pulse = ShopPulseService.instance.snapshot;
+          return LiquidSheetContainer(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: p.handleBar,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.local_fire_department_rounded,
+                        color: Color(0xFFF59E0B),
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${pulse.streakDays}-Day Shop Streak',
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '${pulse.todayScans} order scans • ${pulse.todayWarehouseScans} warehouse checks today',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: p.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: pulse.goalProgress,
+                    minHeight: 10,
+                    backgroundColor: p.chipSurface,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      Color(0xFF10B981),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Daily Scan Goal: ${pulse.totalToday} / ${pulse.dailyGoal}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: BouncyButton(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          _selectTab(2);
+                        },
+                        tintColor: const Color(0xFF10B981),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: const Text(
+                          'Warehouse Scan',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: BouncyButton(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          _selectTab(1);
+                        },
+                        tintColor: const Color(0xFF007AFF),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: const Text(
+                          'Fast GST Bill',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildScanTab() {
     final p = GlassPalette.of(context);
     final tags = <String>[
@@ -414,7 +551,53 @@ class _HomeScreenState extends State<HomeScreen> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                child: Center(
+                  child: AnimatedBuilder(
+                    animation: ShopPulseService.instance,
+                    builder: (context, _) {
+                      final pulse = ShopPulseService.instance.snapshot;
+                      return LiquidGlassCard(
+                        onTap: _openShopPulseSheet,
+                        borderRadius: 999,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.local_fire_department_rounded,
+                              color: Color(0xFFF59E0B),
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${pulse.streakDays}d Streak • ${pulse.totalToday}/${pulse.dailyGoal} Scans Today',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 16,
+                              color: p.textMuted,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                 child: LiquidGlassCard(
                   padding: const EdgeInsets.all(12),
                   child: Row(

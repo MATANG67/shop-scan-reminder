@@ -19,6 +19,10 @@ class MatchResult {
 
 class ImageMatcher {
   static const double defaultThreshold = 0.74;
+  static const int minManualConfirmPercentage = 35;
+
+  static bool canManualConfirm(MatchResult result) =>
+      result.isMatch || result.percentage >= minManualConfirmPercentage;
 
   static Future<MatchResult> compareFiles(
     String referencePath,

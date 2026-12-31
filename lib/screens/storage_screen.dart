@@ -8,6 +8,7 @@ import '../models/storage_item.dart';
 import '../services/sfx_service.dart';
 import '../services/storage_repository.dart';
 import '../theme/liquid_glass.dart';
+import 'scan_product_screen.dart';
 
 class StorageScreen extends StatefulWidget {
   final StorageRepository repository;
@@ -113,6 +114,18 @@ class _StorageScreenState extends State<StorageScreen> {
     } else {
       SfxService.instance.playToggle();
     }
+    await _load();
+  }
+
+  Future<void> _scanWarehouseItem(StorageItem item) async {
+    await Navigator.of(context).push(
+      buildLiquidPageRoute<void>(
+        ScanProductScreen.warehouse(
+          storageItem: item,
+          storageRepository: widget.repository,
+        ),
+      ),
+    );
     await _load();
   }
 
@@ -350,6 +363,17 @@ class _StorageScreenState extends State<StorageScreen> {
                           ],
                         ),
                       ),
+                      BouncyButton(
+                        onPressed: () => _scanWarehouseItem(item),
+                        padding: const EdgeInsets.all(7),
+                        tintColor: const Color(0xFF10B981),
+                        child: const Icon(
+                          Icons.qr_code_scanner_rounded,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       IconButton(
                         onPressed: () => _showBarcodeSticker(item),
                         icon: const Icon(

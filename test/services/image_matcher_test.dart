@@ -71,5 +71,27 @@ void main() {
       expect(missing.score, 0.0);
       expect(missing.isMatch, isFalse);
     });
+
+    test('canManualConfirm disables confirmation below 35% and enables at >= 35%',
+        () {
+      expect(
+        ImageMatcher.canManualConfirm(
+          const MatchResult(score: 0.34, isMatch: false),
+        ),
+        isFalse,
+      );
+      expect(
+        ImageMatcher.canManualConfirm(
+          const MatchResult(score: 0.35, isMatch: false),
+        ),
+        isTrue,
+      );
+      expect(
+        ImageMatcher.canManualConfirm(
+          const MatchResult(score: 1.0, isMatch: true),
+        ),
+        isTrue,
+      );
+    });
   });
 }

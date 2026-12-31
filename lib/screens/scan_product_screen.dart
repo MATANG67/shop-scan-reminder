@@ -8,18 +8,29 @@ import '../services/image_matcher.dart';
 import '../services/notification_service.dart';
 import '../services/product_repository.dart';
 import '../services/sfx_service.dart';
+import '../services/shop_pulse_service.dart';
 import '../services/storage_repository.dart';
 import '../theme/liquid_glass.dart';
 
 class ScanProductScreen extends StatefulWidget {
-  final Product product;
-  final ProductRepository repository;
+  final Product? product;
+  final ProductRepository? repository;
+  final StorageItem? storageItem;
+  final StorageRepository? storageRepository;
 
   const ScanProductScreen({
     super.key,
-    required this.product,
-    required this.repository,
-  });
+    required Product this.product,
+    required ProductRepository this.repository,
+  })  : storageItem = null,
+        storageRepository = null;
+
+  const ScanProductScreen.warehouse({
+    super.key,
+    required StorageItem this.storageItem,
+    required StorageRepository this.storageRepository,
+  })  : product = null,
+        repository = null;
 
   @override
   State<ScanProductScreen> createState() => _ScanProductScreenState();
@@ -28,31 +39,56 @@ class ScanProductScreen extends StatefulWidget {
 class _ScanProductScreenState extends State<ScanProductScreen> {
   final _storageRepo = StorageRepository();
   CameraController? _cameraController;
-  late Product _product;
+  Product? _product;
   StorageItem? _storageItem;
   bool _permissionDenied = false;
   bool _initializing = true;
   bool _scanning = false;
   MatchResult? _lastResult;
+  bool _noRefPhoto = false;
   String? _statusMessage;
+
+  bool get _isWarehouseMode => widget.storageItem != null;
+
+  String get _itemName =>
+      _isWarehouseMode ? _storageItem!.name : _product!.name;
+
+  String get _refImagePath =>
+      _isWarehouseMode ? _storageItem!.imagePath : _product!.imagePath;
 
   @override
   void initState() {
     super.initState();
     _product = widget.product;
+    _storageItem = widget.storageItem;
     _loadStorageAndCamera();
   }
 
   Future<void> _loadStorageAndCamera() async {
-    _storageItem = await _storageRepo.findForProduct(
-      storageItemId: _product.storageItemId,
-      productName: _product.name,
-    );
+    if (!_isWarehouseMode && _product != null) {
+      _storageItem = await _storageRepo.findForProduct(
+        storageItemId: _product!.storageItemId,
+        productName: _product!.name,
+      );
+    }
     await _initCamera();
   }
 
   bool get _isOutOfStock =>
-      _storageItem != null && _product.scanned >= _storageItem!.stockQuantity;
+      !_isWarehouseMode &&
+      _storageItem != null &&
+      _product != null &&
+      _product!.scanned >= _storageItem!.stockQuantity;
+
+  bool get _isOrderComplete =>
+      !_isWarehouseMode && _product != null && _product!.isComplete;
+
+  bool get _canConfirmManual {
+    if (_noRefPhoto) return true;
+    final res = _lastResult;
+    if (res == null || res.isMatch) return false;
+    return ImageMatcher.canManualConfirm(res);
+  }
 
   Future<void> _initCamera() async {
     final status = await Permission.camera.request();
@@ -110,12 +146,14 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
   }
 
   Future<void> _captureAndVerify() async {
-    if (_scanning || _product.isComplete || _isOutOfStock) return;
+    if (_scanning || _isOrderComplete || _isOutOfStock) return;
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
 
+    SfxService.instance.playCameraShutter();
     setState(() {
       _scanning = true;
+      _noRefPhoto = false;
       _statusMessage = null;
     });
 
@@ -123,12 +161,13 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       final file = await controller.takePicture();
       final bytes = await File(file.path).readAsBytes();
 
-      final hasRef = _product.imagePath.isNotEmpty &&
-          await File(_product.imagePath).exists();
+      final refPath = _refImagePath;
+      final hasRef = refPath.isNotEmpty && await File(refPath).exists();
       if (!hasRef) {
         SfxService.instance.playScanError();
         if (!mounted) return;
         setState(() {
+          _noRefPhoto = true;
           _lastResult = const MatchResult(score: 0.0, isMatch: false);
           _statusMessage =
               'No reference photo saved. Tap "Confirm Match" to count this scan.';
@@ -137,16 +176,22 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
         return;
       }
 
-      final result = await ImageMatcher.compareFiles(_product.imagePath, bytes);
+      final result = await ImageMatcher.compareFiles(refPath, bytes);
       if (result.isMatch) {
         await _recordVerifiedScan(result);
       } else {
         SfxService.instance.playScanError();
         if (!mounted) return;
+        final pct = result.percentage;
         setState(() {
           _lastResult = result;
-          _statusMessage =
-              'Different product (${result.percentage}% match) — Scan "${_product.name}" again.';
+          if (pct < ImageMatcher.minManualConfirmPercentage) {
+            _statusMessage =
+                'Rejected ($pct% < 35%): Not "$_itemName". Confirm Match is disabled.';
+          } else {
+            _statusMessage =
+                'Partial match ($pct%) — Scan "$_itemName" clearer or tap Confirm Match.';
+          }
           _scanning = false;
         });
       }
@@ -162,19 +207,40 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
   }
 
   Future<void> _recordVerifiedScan(MatchResult result) async {
+    if (_isWarehouseMode) {
+      final current = _storageItem!;
+      final nextStock = current.stockQuantity + 1;
+      final updated = current.copyWith(stockQuantity: nextStock);
+      await (widget.storageRepository ?? _storageRepo).saveItem(updated);
+      await ShopPulseService.instance.recordScan(isWarehouse: true);
+      SfxService.instance.playScanMatch();
+      if (!mounted) return;
+      setState(() {
+        _storageItem = updated;
+        _lastResult = result;
+        _noRefPhoto = false;
+        _statusMessage = result.isManual
+            ? 'Warehouse Stock Confirmed! In Storage: $nextStock'
+            : 'Warehouse Verified (${result.percentage}% match)! Stock: $nextStock';
+        _scanning = false;
+      });
+      return;
+    }
+
     if (_isOutOfStock) {
       SfxService.instance.playScanError();
       if (mounted) {
         setState(() {
           _scanning = false;
           _statusMessage =
-              'You are out of stock! You have only ${_storageItem!.stockQuantity} ${_product.name}.';
+              'You are out of stock! You have only ${_storageItem!.stockQuantity} ${_product!.name}.';
         });
       }
       return;
     }
 
-    final updated = await widget.repository.incrementScan(_product.id);
+    final updated = await widget.repository!.incrementScan(_product!.id);
+    await ShopPulseService.instance.recordScan(isWarehouse: false);
     if (updated != null && updated.isComplete) {
       await NotificationService.instance.cancelForProduct(updated.id);
       SfxService.instance.playSuccess();
@@ -185,15 +251,16 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
     setState(() {
       if (updated != null) _product = updated;
       _lastResult = result;
+      _noRefPhoto = false;
       if (_isOutOfStock) {
         _statusMessage =
-            'Stopped at ${_product.scanned}: You are out of stock, you have only ${_storageItem!.stockQuantity} ${_product.name}!';
+            'Stopped at ${_product!.scanned}: You are out of stock, you have only ${_storageItem!.stockQuantity} ${_product!.name}!';
       } else if (result.isManual) {
         _statusMessage =
-            'Manually Confirmed! Scanned ${_product.scanned}/${_product.quantity}';
+            'Manually Confirmed! Scanned ${_product!.scanned}/${_product!.quantity}';
       } else {
         _statusMessage =
-            'Verified (${result.percentage}% match)! Scanned ${_product.scanned}/${_product.quantity}';
+            'Verified (${result.percentage}% match)! Scanned ${_product!.scanned}/${_product!.quantity}';
       }
       _scanning = false;
     });
@@ -202,8 +269,9 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
   @override
   Widget build(BuildContext context) {
     final p = GlassPalette.of(context);
-    final hasRef =
-        _product.imagePath.isNotEmpty && File(_product.imagePath).existsSync();
+    final refPath = _refImagePath;
+    final hasRef = refPath.isNotEmpty && File(refPath).existsSync();
+    final showConfirmSlot = _lastResult != null && !_lastResult!.isMatch;
 
     return Scaffold(
       body: AuroraBackground(
@@ -233,7 +301,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _product.name,
+                              _itemName,
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
@@ -242,11 +310,13 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              _storageItem != null
-                                  ? 'Storage: ${_storageItem!.stockQuantity} available'
-                                  : (_product.tag.trim().isNotEmpty
-                                      ? _product.tag
-                                      : 'Order scan'),
+                              _isWarehouseMode
+                                  ? 'Warehouse Scan • Stock: ${_storageItem!.stockQuantity}'
+                                  : (_storageItem != null
+                                      ? 'Storage: ${_storageItem!.stockQuantity} available'
+                                      : (_product!.tag.trim().isNotEmpty
+                                          ? _product!.tag
+                                          : 'Order scan')),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -256,11 +326,29 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                           ],
                         ),
                       ),
-                      ScanProgressRing(
-                        scanned: _product.scanned,
-                        quantity: _product.quantity,
-                        size: 50,
-                      ),
+                      if (_isWarehouseMode)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${_storageItem!.stockQuantity} pcs',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: p.successText,
+                            ),
+                          ),
+                        )
+                      else
+                        ScanProgressRing(
+                          scanned: _product!.scanned,
+                          quantity: _product!.quantity,
+                          size: 50,
+                        ),
                     ],
                   ),
                 ),
@@ -291,7 +379,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
                                   child: Image.file(
-                                    File(_product.imagePath),
+                                    File(refPath),
                                     width: 68,
                                     height: 68,
                                     fit: BoxFit.cover,
@@ -300,7 +388,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Target',
+                                  _isWarehouseMode ? 'Warehouse' : 'Target',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -321,7 +409,9 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                               horizontal: 14,
                               vertical: 10,
                             ),
-                            tintColor: _isOutOfStock
+                            tintColor: _isOutOfStock ||
+                                    (_lastResult != null &&
+                                        !_lastResult!.isMatch)
                                 ? const Color(0xFFEF4444)
                                     .withValues(alpha: 0.30)
                                 : (_lastResult?.isMatch == true
@@ -358,7 +448,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Out of Stock! You have only ${_storageItem!.stockQuantity} ${_product.name} in storage.',
+                            'Out of Stock! You have only ${_storageItem!.stockQuantity} ${_product!.name} in storage.',
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
@@ -369,7 +459,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                       ],
                     ),
                   )
-                else if (_product.isComplete)
+                else if (_isOrderComplete)
                   LiquidGlassCard(
                     tintColor: const Color(0xFF10B981).withValues(alpha: 0.25),
                     child: Row(
@@ -383,7 +473,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'All ${_product.quantity} scanned!',
+                          'All ${_product!.quantity} scanned!',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -409,7 +499,11 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                _scanning ? 'Verifying...' : 'Scan & Verify',
+                                _scanning
+                                    ? 'Verifying...'
+                                    : (_isWarehouseMode
+                                        ? 'Scan Stock (+1)'
+                                        : 'Scan & Verify'),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 16,
@@ -420,24 +514,43 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                           ),
                         ),
                       ),
-                      if (_lastResult != null && !_lastResult!.isMatch) ...[
+                      if (showConfirmSlot) ...[
                         const SizedBox(width: 10),
                         BouncyButton(
-                          onPressed: () => _recordVerifiedScan(
-                            const MatchResult(
-                              score: 0.0,
-                              isMatch: true,
-                              isManual: true,
-                            ),
-                          ),
-                          tintColor: const Color(0xFF10B981),
+                          onPressed: _canConfirmManual
+                              ? () => _recordVerifiedScan(
+                                    const MatchResult(
+                                      score: 0.0,
+                                      isMatch: true,
+                                      isManual: true,
+                                    ),
+                                  )
+                              : null,
+                          tintColor: _canConfirmManual
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF64748B),
                           sfx: AppSfx.scanMatch,
-                          child: const Text(
-                            'Confirm Match',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!_canConfirmManual) ...[
+                                const Icon(
+                                  Icons.block,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              Text(
+                                _canConfirmManual
+                                    ? 'Confirm Match'
+                                    : 'Disabled (<35%)',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
