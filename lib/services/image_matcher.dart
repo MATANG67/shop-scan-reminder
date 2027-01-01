@@ -84,9 +84,9 @@ class ImageMatcher {
       double combined =
           (0.38 * calGray + 0.34 * calEdge + 0.28 * calHsv).clamp(0.0, 1.0);
 
-      // Gate: if both structure components disagree OR color disagrees strongly,
+      // Gate: if structure (grayscale or edges) OR color disagrees strongly,
       // penalize so different products don't hover around 40-50%.
-      if ((calGray < 0.25 && calEdge < 0.25) || calHsv < 0.25) {
+      if (calGray < 0.22 || calEdge < 0.20 || calHsv < 0.25) {
         combined = (combined * 0.45).clamp(0.0, 1.0);
       }
 
