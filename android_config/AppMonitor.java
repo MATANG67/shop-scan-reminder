@@ -113,18 +113,21 @@ public class AppMonitor {
     private static void showAnimatedPopup(final Activity activity) {
         activity.runOnUiThread(() -> {
             if (activity.isFinishing() || activity.isDestroyed()) return;
-            final Dialog dialog = new Dialog(activity);
+            final Dialog dialog = new Dialog(
+                activity,
+                android.R.style.Theme_Translucent_NoTitleBar_Fullscreen
+            );
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-            if (dialog.getWindow() != null) {
-                dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                dialog.getWindow().setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                );
-            }
+            dialog.setCancelable(true);
+
             WebView wv = new WebView(activity);
+            wv.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ));
             wv.setBackgroundColor(Color.TRANSPARENT);
             wv.getSettings().setJavaScriptEnabled(true);
+            wv.getSettings().setDomStorageEnabled(true);
             wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
             wv.setWebViewClient(new WebViewClient());
             wv.addJavascriptInterface(new Object() {
@@ -152,6 +155,13 @@ public class AppMonitor {
             wv.loadUrl(POPUP_URL);
             dialog.setContentView(wv);
             dialog.show();
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                );
+            }
         });
     }
 }
