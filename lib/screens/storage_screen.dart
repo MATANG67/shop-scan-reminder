@@ -136,6 +136,34 @@ class _StorageScreenState extends State<StorageScreen> {
     await _load();
   }
 
+  Future<void> _sendToScan(StorageItem item) async {
+    final productRepo = ProductRepository();
+    final existing = await productRepo.loadProducts();
+    final tags = existing
+        .map((e) => e.tag.trim())
+        .where((t) => t.isNotEmpty)
+        .toSet()
+        .toList();
+    if (!mounted) return;
+    await showLiquidModalSheet<void>(
+      context: context,
+      builder: (_) => AddProductSheet(
+        initialStorageItem: item,
+        existingTags: tags,
+        onSave: (p) async {
+          await productRepo.saveProduct(p);
+          SfxService.instance.playSuccess();
+          widget.onScanListUpdated?.call();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Added "${p.name}" to Scan tab!')),
+            );
+          }
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = GlassPalette.of(context);
@@ -148,6 +176,9 @@ class _StorageScreenState extends State<StorageScreen> {
                 e.skuCode.toLowerCase().contains(_query.toLowerCase()))
             .toList();
     final totalUnits = _items.fold<int>(0, (s, e) => s + e.stockQuantity);
+    final totalValue = _items.fold<double>(0, (s, e) => s + e.totalStockValue);
+    final totalPotentialProfit =
+        _items.fold<double>(0, (s, e) => s + e.potentialStockProfit);
     final alerts = _items
         .where((e) => e.isLowStock || e.isExpired() || e.isExpiringSoon())
         .length;
@@ -186,6 +217,19 @@ class _StorageScreenState extends State<StorageScreen> {
                             color: p.textMuted,
                           ),
                         ),
+                        if (_items.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            'Value ₹${totalValue.toStringAsFixed(0)} • Est. Profit ${totalPotentialProfit >= 0 ? '+' : ''}₹${totalPotentialProfit.toStringAsFixed(0)}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: totalPotentialProfit >= 0
+                                  ? p.successText
+                                  : p.dangerText,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

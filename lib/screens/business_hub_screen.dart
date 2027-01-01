@@ -361,7 +361,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
         filteredInvoices.fold<double>(0, (s, i) => s + i.grandTotal);
     final billProfit =
         filteredInvoices.fold<double>(0, (s, i) => s + i.totalProfit);
-    final billGst = filteredInvoices.fold<double>(0, (s, i) => s + i.gstTotal);
+    final billGst = filteredInvoices.fold<double>(0, (s, i) => s + i.totalGst);
 
     final scanUnits = filteredScans.fold<int>(0, (s, e) => s + e.quantity);
     final scanRevenue =
