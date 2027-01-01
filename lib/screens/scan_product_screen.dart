@@ -38,6 +38,7 @@ class ScanProductScreen extends StatefulWidget {
 
 class _ScanProductScreenState extends State<ScanProductScreen> {
   final _storageRepo = StorageRepository();
+  final _opsRepo = ShopOpsRepository();
   CameraController? _cameraController;
   Product? _product;
   StorageItem? _storageItem;
@@ -77,8 +78,7 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
   bool get _isOutOfStock =>
       !_isWarehouseMode &&
       _storageItem != null &&
-      _product != null &&
-      _product!.scanned >= _storageItem!.stockQuantity;
+      _storageItem!.stockQuantity <= 0;
 
   bool get _isOrderComplete =>
       !_isWarehouseMode && _product != null && _product!.isComplete;
@@ -227,20 +227,55 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       return;
     }
 
-    if (_isOutOfStock) {
+    // Refresh linked storage item before decrementing
+    final latestStorage = await _storageRepo.findForProduct(
+      storageItemId: _product!.storageItemId,
+      productName: _product!.name,
+    );
+    if (latestStorage != null) {
+      _storageItem = latestStorage;
+    }
+
+    if (_storageItem != null && _storageItem!.stockQuantity <= 0) {
       SfxService.instance.playScanError();
       if (mounted) {
         setState(() {
           _scanning = false;
           _statusMessage =
-              'You are out of stock! You have only ${_storageItem!.stockQuantity} ${_product!.name}.';
+              'Out of stock! 0 ${_storageItem!.name} left in Storage.';
         });
       }
       return;
     }
 
     final updated = await widget.repository!.incrementScan(_product!.id);
-    await ShopPulseService.instance.recordScan(isWarehouse: false);
+    double profitDelta = 0.0;
+    StorageItem? updatedStorage;
+    if (_storageItem != null) {
+      final current = _storageItem!;
+      final nextStock = (current.stockQuantity - 1).clamp(0, 999999);
+      updatedStorage = current.copyWith(stockQuantity: nextStock);
+      await _storageRepo.saveItem(updatedStorage);
+      _storageItem = updatedStorage;
+      profitDelta = current.profitPerUnit;
+      await _opsRepo.recordScanSale(
+        ScanSaleRecord(
+          id: const Uuid().v4(),
+          productId: _product!.id,
+          storageItemId: current.id,
+          productName: _product!.name,
+          quantity: 1,
+          costPrice: current.costPrice,
+          sellingPrice: current.sellingPrice,
+          gstRate: current.gstRate,
+        ),
+      );
+    }
+
+    await ShopPulseService.instance.recordScan(
+      isWarehouse: false,
+      profitDelta: profitDelta,
+    );
     if (updated != null && updated.isComplete) {
       await NotificationService.instance.cancelForProduct(updated.id);
       SfxService.instance.playSuccess();
@@ -252,15 +287,21 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
       if (updated != null) _product = updated;
       _lastResult = result;
       _noRefPhoto = false;
+      final stockNote = updatedStorage != null
+          ? ' • Storage: ${updatedStorage.stockQuantity} left'
+          : '';
+      final profitNote = updatedStorage != null && profitDelta != 0
+          ? ' • ${profitDelta >= 0 ? '+' : ''}₹${profitDelta.toStringAsFixed(0)} profit'
+          : '';
       if (_isOutOfStock) {
         _statusMessage =
-            'Stopped at ${_product!.scanned}: You are out of stock, you have only ${_storageItem!.stockQuantity} ${_product!.name}!';
+            'Scanned ${_product!.scanned}/${_product!.quantity}$stockNote (Now out of stock!)';
       } else if (result.isManual) {
         _statusMessage =
-            'Manually Confirmed! Scanned ${_product!.scanned}/${_product!.quantity}';
+            'Confirmed! Scanned ${_product!.scanned}/${_product!.quantity}$stockNote$profitNote';
       } else {
         _statusMessage =
-            'Verified (${result.percentage}% match)! Scanned ${_product!.scanned}/${_product!.quantity}';
+            'Verified (${result.percentage}% match)! Scanned ${_product!.scanned}/${_product!.quantity}$stockNote$profitNote';
       }
       _scanning = false;
     });

@@ -32,7 +32,9 @@ class BusinessHubScreen extends StatefulWidget {
 
 class _BusinessHubScreenState extends State<BusinessHubScreen> {
   int _section = 0; // 0: P&L, 1: Suppliers, 2: Staff, 3: Loyalty/Campaign, 4: Notes, 5: Voice
+  bool _todayOnly = false;
   List<Invoice> _invoices = [];
+  List<ScanSaleRecord> _scanSales = [];
   List<SupplierOrder> _suppliers = [];
   List<StaffMember> _staff = [];
   List<LoyaltyCustomer> _loyalty = [];
@@ -56,6 +58,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
 
   Future<void> _load() async {
     final inv = await widget.invoiceRepo.loadInvoices();
+    final scans = await widget.opsRepo.loadScanSales();
     final sup = await widget.opsRepo.loadSuppliers();
     final stf = await widget.opsRepo.loadStaff();
     final loy = await widget.opsRepo.loadLoyalty();
@@ -63,6 +66,7 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
     if (mounted) {
       setState(() {
         _invoices = inv;
+        _scanSales = scans;
         _suppliers = sup;
         _staff = stf;
         _loyalty = loy;
@@ -336,24 +340,82 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
     );
   }
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   Widget _buildAnalytics() {
     final p = GlassPalette.of(context);
-    final sales = _invoices.fold<double>(0, (s, i) => s + i.grandTotal);
-    final grossProfit = _invoices.fold<double>(0, (s, i) => s + i.totalProfit);
-    final expenses = _expenses.fold<double>(0, (s, e) => s + e.amount);
+    final now = DateTime.now();
+
+    final filteredInvoices = _todayOnly
+        ? _invoices.where((i) => _isSameDay(i.createdAt, now)).toList()
+        : _invoices;
+    final filteredScans = _todayOnly
+        ? _scanSales.where((s) => _isSameDay(s.createdAt, now)).toList()
+        : _scanSales;
+    final filteredExpenses = _todayOnly
+        ? _expenses.where((e) => _isSameDay(e.createdAt, now)).toList()
+        : _expenses;
+
+    final billSales =
+        filteredInvoices.fold<double>(0, (s, i) => s + i.grandTotal);
+    final billProfit =
+        filteredInvoices.fold<double>(0, (s, i) => s + i.totalProfit);
+    final billGst = filteredInvoices.fold<double>(0, (s, i) => s + i.gstTotal);
+
+    final scanUnits = filteredScans.fold<int>(0, (s, e) => s + e.quantity);
+    final scanRevenue =
+        filteredScans.fold<double>(0, (s, e) => s + e.grandTotal);
+    final scanCost = filteredScans.fold<double>(0, (s, e) => s + e.totalCost);
+    final scanGst = filteredScans.fold<double>(0, (s, e) => s + e.gstAmount);
+    final scanProfit = filteredScans.fold<double>(0, (s, e) => s + e.profit);
+
+    final totalSales = billSales + scanRevenue;
+    final grossProfit = billProfit + scanProfit;
+    final totalGst = billGst + scanGst;
+    final expenses = filteredExpenses.fold<double>(0, (s, e) => s + e.amount);
     final netProfit = grossProfit - expenses;
-    final cash = _invoices.fold<double>(0, (s, i) => s + i.cashPaid);
-    final qr = _invoices.fold<double>(0, (s, i) => s + i.qrPaid);
+    final cash = filteredInvoices.fold<double>(0, (s, i) => s + i.cashPaid);
+    final qr = filteredInvoices.fold<double>(0, (s, i) => s + i.qrPaid);
+
+    // Aggregate top products from scan sales
+    final byProduct = <String, ({int qty, double revenue, double profit})>{};
+    for (final s in filteredScans) {
+      final cur = byProduct[s.productName] ?? (qty: 0, revenue: 0.0, profit: 0.0);
+      byProduct[s.productName] = (
+        qty: cur.qty + s.quantity,
+        revenue: cur.revenue + s.grandTotal,
+        profit: cur.profit + s.profit,
+      );
+    }
+    final topProducts = byProduct.entries.toList()
+      ..sort((a, b) => b.value.profit.compareTo(a.value.profit));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Row(
+          children: [
+            LiquidGlassPill(
+              label: 'All Time',
+              selected: !_todayOnly,
+              onTap: () => setState(() => _todayOnly = false),
+            ),
+            const SizedBox(width: 8),
+            LiquidGlassPill(
+              label: 'Today',
+              selected: _todayOnly,
+              onTap: () => setState(() => _todayOnly = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         LiquidGlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Profit & Loss Analytics',
+                _todayOnly ? "Today's Profit & Loss" : 'Profit & Loss Analytics',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -362,32 +424,40 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Total Sales: ₹${sales.toStringAsFixed(2)}',
+                '${netProfit >= 0 ? 'Net Profit' : 'Net Loss'}: ${netProfit >= 0 ? '+' : ''}₹${netProfit.toStringAsFixed(2)}',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: netProfit >= 0 ? p.successText : p.dangerText,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Total Sales (Scans + Bills): ₹${totalSales.toStringAsFixed(2)}',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: p.textPrimary,
                 ),
               ),
               Text(
-                'Gross Margin: ₹${grossProfit.toStringAsFixed(2)}',
+                'Scan Sales ($scanUnits pcs): ₹${scanRevenue.toStringAsFixed(2)} (Cost ₹${scanCost.toStringAsFixed(2)} • Profit ${scanProfit >= 0 ? '+' : ''}₹${scanProfit.toStringAsFixed(2)})',
+                style: TextStyle(color: p.textSecondary, fontSize: 12.5),
+              ),
+              Text(
+                'Billing Sales (${filteredInvoices.length} bills): ₹${billSales.toStringAsFixed(2)} (Profit ${billProfit >= 0 ? '+' : ''}₹${billProfit.toStringAsFixed(2)})',
+                style: TextStyle(color: p.textSecondary, fontSize: 12.5),
+              ),
+              Text(
+                'GST Collected: ₹${totalGst.toStringAsFixed(2)}',
                 style: TextStyle(color: p.textSecondary),
               ),
               Text(
-                'Expenses: ₹${expenses.toStringAsFixed(2)}',
+                'Shop Expenses: ₹${expenses.toStringAsFixed(2)}',
                 style: TextStyle(color: p.textSecondary),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Net Profit: ₹${netProfit.toStringAsFixed(2)}',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: netProfit >= 0 ? p.successText : p.dangerText,
-                ),
               ),
               const Divider(height: 20),
               Text(
-                'Collection Summary',
+                'Bill Collection Summary',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: p.textPrimary,
@@ -412,6 +482,52 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
             ],
           ),
         ),
+        if (topProducts.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          LiquidGlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Top Scanned Products',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: p.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final entry in topProducts.take(5))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${entry.key} (${entry.value.qty} pcs)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: p.textPrimary,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          '₹${entry.value.revenue.toStringAsFixed(0)} • ${entry.value.profit >= 0 ? '+' : ''}₹${entry.value.profit.toStringAsFixed(0)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: entry.value.profit >= 0
+                                ? p.successText
+                                : p.dangerText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

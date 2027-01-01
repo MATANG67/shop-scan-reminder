@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/product.dart';
+import '../models/storage_item.dart';
 import '../services/invoice_repository.dart';
 import '../services/note_repository.dart';
 import '../services/notification_service.dart';
@@ -48,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _tabIndex = 0;
   List<Product> _products = [];
+  List<StorageItem> _storageItems = [];
   String _selectedTag = 'All';
   String _searchQuery = '';
   bool _loading = true;
@@ -60,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (widget.initialProducts != null) {
       _products = List.of(widget.initialProducts!);
       _loading = false;
+      _loadStorageOnly();
     } else {
       _loadProducts();
     }
@@ -79,14 +82,34 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Future<void> _loadStorageOnly() async {
+    final storage = await _storageRepo.loadItems();
+    if (mounted) setState(() => _storageItems = storage);
+  }
+
   Future<void> _loadProducts() async {
     final items = await widget.repository.loadProducts();
+    final storage = await _storageRepo.loadItems();
     if (mounted) {
       setState(() {
         _products = items;
+        _storageItems = storage;
         _loading = false;
       });
     }
+  }
+
+  StorageItem? _findLinkedStorage(Product product) {
+    if (product.storageItemId != null && product.storageItemId!.isNotEmpty) {
+      for (final s in _storageItems) {
+        if (s.id == product.storageItemId) return s;
+      }
+    }
+    final normalized = product.name.trim().toLowerCase();
+    for (final s in _storageItems) {
+      if (s.name.trim().toLowerCase() == normalized) return s;
+    }
+    return null;
   }
 
   Future<void> _openById(String id) async {
@@ -146,6 +169,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _selectTab(int next) {
     if (_tabIndex == next) return;
     setState(() => _tabIndex = next);
+    if (next == 0) {
+      _loadProducts();
+    }
   }
 
   @override
@@ -176,7 +202,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       storageRepo: _storageRepo,
                       opsRepo: _opsRepo,
                     ),
-                    StorageScreen(repository: _storageRepo),
+                    StorageScreen(
+                      repository: _storageRepo,
+                      onScanListUpdated: _loadProducts,
+                    ),
                     UdharScreen(repository: _udharRepo),
                     BusinessHubScreen(
                       invoiceRepo: _invoiceRepo,
@@ -713,6 +742,80 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                child: AnimatedBuilder(
+                  animation: ShopPulseService.instance,
+                  builder: (context, _) {
+                    final pulse = ShopPulseService.instance.snapshot;
+                    final lowStockCount = _storageItems
+                        .where((e) => e.isLowStock || e.isOutOfStock)
+                        .length;
+                    return LiquidGlassCard(
+                      onTap: _openShopPulseSheet,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      borderRadius: 20,
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.local_fire_department_rounded,
+                            color: Color(0xFFF59E0B),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${pulse.streakDays}d Streak',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Today: ${pulse.totalToday}/${pulse.dailyGoal} scans • ${pulse.todayProfit >= 0 ? '+' : ''}₹${pulse.todayProfit.toStringAsFixed(0)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: pulse.todayProfit >= 0
+                                    ? p.successText
+                                    : p.dangerText,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (lowStockCount > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEF4444)
+                                    .withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '$lowStockCount low',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.dangerText,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
                 child: LiquidGlassCard(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -809,6 +912,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final product = filtered[index];
                     return _ProductCard(
                       product: product,
+                      linkedStorage: _findLinkedStorage(product),
                       onTap: () => _openAddOrEdit(product),
                       onScan: () => _openScanner(product),
                     );
@@ -919,11 +1023,13 @@ class _DockItem extends StatelessWidget {
 
 class _ProductCard extends StatelessWidget {
   final Product product;
+  final StorageItem? linkedStorage;
   final VoidCallback onTap;
   final VoidCallback onScan;
 
   const _ProductCard({
     required this.product,
+    this.linkedStorage,
     required this.onTap,
     required this.onScan,
   });
@@ -933,6 +1039,7 @@ class _ProductCard extends StatelessWidget {
     final p = GlassPalette.of(context);
     final hasImage =
         product.imagePath.isNotEmpty && File(product.imagePath).existsSync();
+    final stock = linkedStorage;
 
     return LiquidGlassCard(
       onTap: onTap,
@@ -1005,6 +1112,23 @@ class _ProductCard extends StatelessWidget {
                     color: p.textMuted,
                   ),
                 ),
+                if (stock != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'Storage: ${stock.stockQuantity} left • ₹${stock.sellingPrice.toStringAsFixed(0)} (${stock.profitPerUnit >= 0 ? '+' : ''}₹${stock.profitPerUnit.toStringAsFixed(0)}/pc)',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: stock.isOutOfStock
+                          ? p.dangerText
+                          : (stock.isLowStock
+                              ? const Color(0xFFF59E0B)
+                              : p.successText),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ],
             ),
           ),

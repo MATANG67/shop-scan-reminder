@@ -33,6 +33,15 @@ class StorageItem {
   bool get isOutOfStock => stockQuantity <= 0;
   bool get isLowStock => stockQuantity > 0 && stockQuantity <= lowStockThreshold;
 
+  double get gstAmountPerUnit => sellingPrice * (gstRate / 100.0);
+  double get sellingPriceWithGst => sellingPrice + gstAmountPerUnit;
+  double get profitPerUnit => sellingPrice - costPrice;
+  double get marginPercent =>
+      sellingPrice > 0 ? (profitPerUnit / sellingPrice) * 100.0 : 0.0;
+  double get totalStockValue => sellingPrice * stockQuantity;
+  double get totalStockCost => costPrice * stockQuantity;
+  double get potentialStockProfit => profitPerUnit * stockQuantity;
+
   bool isExpired([DateTime? now]) {
     if (expiryDate == null) return false;
     final today = now ?? DateTime.now();

@@ -11,6 +11,7 @@ import '../theme/liquid_glass.dart';
 
 class AddProductSheet extends StatefulWidget {
   final Product? existing;
+  final StorageItem? initialStorageItem;
   final List<String> existingTags;
   final Future<void> Function(Product product) onSave;
   final Future<void> Function(String id)? onDelete;
@@ -18,6 +19,7 @@ class AddProductSheet extends StatefulWidget {
   const AddProductSheet({
     super.key,
     this.existing,
+    this.initialStorageItem,
     required this.existingTags,
     required this.onSave,
     this.onDelete,
@@ -43,13 +45,19 @@ class _AddProductSheetState extends State<AddProductSheet> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.existing?.name ?? '');
-    _tagController = TextEditingController(text: widget.existing?.tag ?? '');
-    _quantity = widget.existing?.quantity ?? 10;
+    final initStorage = widget.initialStorageItem;
+    _nameController = TextEditingController(
+        text: widget.existing?.name ?? initStorage?.name ?? '');
+    _tagController = TextEditingController(
+        text: widget.existing?.tag ?? initStorage?.tag ?? '');
+    _quantity = widget.existing?.quantity ??
+        (initStorage != null && initStorage.stockQuantity > 0
+            ? initStorage.stockQuantity
+            : 10);
     _qtyController = TextEditingController(text: '$_quantity');
     _scanned = widget.existing?.scanned ?? 0;
-    _imagePath = widget.existing?.imagePath ?? '';
-    _storageItemId = widget.existing?.storageItemId;
+    _imagePath = widget.existing?.imagePath ?? initStorage?.imagePath ?? '';
+    _storageItemId = widget.existing?.storageItemId ?? initStorage?.id;
     _loadStorage();
   }
 
@@ -197,6 +205,36 @@ class _AddProductSheetState extends State<AddProductSheet> {
                     },
                   ),
                 ),
+                if (linked != null) ...[
+                  const SizedBox(height: 8),
+                  LiquidGlassCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.link_rounded,
+                          size: 16,
+                          color: exceedsStock ? p.dangerText : p.successText,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Stock: ${linked.stockQuantity} left • Cost ₹${linked.costPrice.toStringAsFixed(0)} • Sell ₹${linked.sellingPrice.toStringAsFixed(0)} • GST ${linked.gstRate.toInt()}% • ${linked.profitPerUnit >= 0 ? '+' : ''}₹${linked.profitPerUnit.toStringAsFixed(0)}/pc',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  exceedsStock ? p.dangerText : p.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
               ],
               _buildPhotoSection(p),

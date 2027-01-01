@@ -179,3 +179,58 @@ class ShopExpense {
             DateTime.now(),
       );
 }
+
+class ScanSaleRecord {
+  final String id;
+  final String productId;
+  final String storageItemId;
+  final String productName;
+  final int quantity;
+  final double costPrice;
+  final double sellingPrice;
+  final double gstRate;
+  final DateTime createdAt;
+
+  ScanSaleRecord({
+    required this.id,
+    required this.productId,
+    required this.storageItemId,
+    required this.productName,
+    this.quantity = 1,
+    required this.costPrice,
+    required this.sellingPrice,
+    this.gstRate = 0,
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  double get revenue => sellingPrice * quantity;
+  double get gstAmount => revenue * (gstRate / 100.0);
+  double get grandTotal => revenue + gstAmount;
+  double get totalCost => costPrice * quantity;
+  double get profit => (sellingPrice - costPrice) * quantity;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'productId': productId,
+        'storageItemId': storageItemId,
+        'productName': productName,
+        'quantity': quantity,
+        'costPrice': costPrice,
+        'sellingPrice': sellingPrice,
+        'gstRate': gstRate,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory ScanSaleRecord.fromJson(Map<String, dynamic> json) => ScanSaleRecord(
+        id: json['id'] as String? ?? '',
+        productId: json['productId'] as String? ?? '',
+        storageItemId: json['storageItemId'] as String? ?? '',
+        productName: json['productName'] as String? ?? '',
+        quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+        costPrice: (json['costPrice'] as num?)?.toDouble() ?? 0,
+        sellingPrice: (json['sellingPrice'] as num?)?.toDouble() ?? 0,
+        gstRate: (json['gstRate'] as num?)?.toDouble() ?? 0,
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.now(),
+      );
+}

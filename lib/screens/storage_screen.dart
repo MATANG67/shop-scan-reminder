@@ -5,15 +5,22 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../models/storage_item.dart';
+import '../services/product_repository.dart';
 import '../services/sfx_service.dart';
 import '../services/storage_repository.dart';
 import '../theme/liquid_glass.dart';
+import 'add_product_sheet.dart';
 import 'scan_product_screen.dart';
 
 class StorageScreen extends StatefulWidget {
   final StorageRepository repository;
+  final VoidCallback? onScanListUpdated;
 
-  const StorageScreen({super.key, required this.repository});
+  const StorageScreen({
+    super.key,
+    required this.repository,
+    this.onScanListUpdated,
+  });
 
   @override
   State<StorageScreen> createState() => _StorageScreenState();
@@ -324,9 +331,9 @@ class _StorageScreenState extends State<StorageScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              '₹${item.sellingPrice.toStringAsFixed(0)} • GST ${item.gstRate.toInt()}%${item.expiryDate != null ? ' • Exp ${item.formattedExpiry}' : ''}',
+                              'Cost ₹${item.costPrice.toStringAsFixed(0)} • Sell ₹${item.sellingPrice.toStringAsFixed(0)} • GST ${item.gstRate.toInt()}% • ${item.profitPerUnit >= 0 ? '+' : ''}₹${item.profitPerUnit.toStringAsFixed(0)}/pc',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                                 color: p.textMuted,
                               ),
@@ -363,6 +370,17 @@ class _StorageScreenState extends State<StorageScreen> {
                           ],
                         ),
                       ),
+                      BouncyButton(
+                        onPressed: () => _sendToScan(item),
+                        padding: const EdgeInsets.all(7),
+                        tintColor: const Color(0xFF6366F1),
+                        child: const Icon(
+                          Icons.playlist_add_rounded,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       BouncyButton(
                         onPressed: () => _scanWarehouseItem(item),
                         padding: const EdgeInsets.all(7),
@@ -689,7 +707,9 @@ class _StorageItemSheetState extends State<_StorageItemSheet> {
                     child: TextFormField(
                       controller: _costController,
                       style: TextStyle(color: p.textPrimary),
-                      keyboardType: TextInputType.number,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
                       decoration: glassInputDecoration(context, label: 'Cost ₹'),
                     ),
                   ),
@@ -698,7 +718,9 @@ class _StorageItemSheetState extends State<_StorageItemSheet> {
                     child: TextFormField(
                       controller: _sellController,
                       style: TextStyle(color: p.textPrimary),
-                      keyboardType: TextInputType.number,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
                       decoration:
                           glassInputDecoration(context, label: 'Selling ₹'),
                     ),
@@ -719,6 +741,40 @@ class _StorageItemSheetState extends State<_StorageItemSheet> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Builder(builder: (_) {
+                final cost = double.tryParse(_costController.text.trim()) ?? 0;
+                final sell = double.tryParse(_sellController.text.trim()) ?? 0;
+                final gstAmt = sell * (_gstRate / 100.0);
+                final finalPrice = sell + gstAmt;
+                final profit = sell - cost;
+                final margin = sell > 0 ? (profit / sell) * 100.0 : 0.0;
+                return LiquidGlassCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${profit >= 0 ? 'Profit' : 'Loss'}: ${profit >= 0 ? '+' : ''}₹${profit.toStringAsFixed(1)} (${margin.toStringAsFixed(0)}%)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: profit >= 0 ? p.successText : p.dangerText,
+                        ),
+                      ),
+                      Text(
+                        'GST ₹${gstAmt.toStringAsFixed(1)} • Total ₹${finalPrice.toStringAsFixed(1)}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
               const SizedBox(height: 8),
               Row(
                 children: [

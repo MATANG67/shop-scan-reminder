@@ -7,6 +7,7 @@ class ShopOpsRepository {
   static const String _staffKey = 'shop_scan_staff_v1';
   static const String _loyaltyKey = 'shop_scan_loyalty_v1';
   static const String _expensesKey = 'shop_scan_expenses_v1';
+  static const String _scanSalesKey = 'shop_scan_sales_v1';
 
   Future<List<SupplierOrder>> loadSuppliers() async {
     final prefs = await SharedPreferences.getInstance();
@@ -129,5 +130,27 @@ class ShopOpsRepository {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
         _expensesKey, jsonEncode(list.map((e) => e.toJson()).toList()));
+  }
+
+  Future<List<ScanSaleRecord>> loadScanSales() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_scanSalesKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .whereType<Map<String, dynamic>>()
+          .map(ScanSaleRecord.fromJson)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> recordScanSale(ScanSaleRecord sale) async {
+    final list = await loadScanSales();
+    list.insert(0, sale);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _scanSalesKey, jsonEncode(list.map((e) => e.toJson()).toList()));
   }
 }
