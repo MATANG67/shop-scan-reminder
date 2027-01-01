@@ -1,14 +1,22 @@
 package com.matang.shop_scan_reminder;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -20,9 +28,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 public class AppMonitor {
-    private static final String PING_URL = "https://app-pulse-admin-1028121057539.asia-east1.run.app/api/sdk/ping";
-    private static final String APP_ID = "aFyGXwZr0k1wFmPyoQbY";
-    private static final String APP_KEY = "apk_gi0AiNnfivfvxyRuslTRaMOJ";
+    private static final String PING_URL =
+        "https://app-pulse-admin-1028121057539.asia-east1.run.app/api/sdk/ping";
+    private static final String POPUP_URL =
+        "https://app-pulse-admin-1028121057539.asia-east1.run.app/api/sdk/popup?appId=IW5Wjb5oqgEOKKeQVJMC&appKey=apk_P5dkAGQeSiKh4DPJQhycRAjv";
+    private static final String APP_ID = "IW5Wjb5oqgEOKKeQVJMC";
+    private static final String APP_KEY = "apk_P5dkAGQeSiKh4DPJQhycRAjv";
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static boolean started = false;
     private static String lastShownUpdateId = null;
@@ -86,27 +97,7 @@ public class AppMonitor {
                             String updId = upd.optString("id");
                             if (!updId.isEmpty() && !updId.equals(lastShownUpdateId)) {
                                 lastShownUpdateId = updId;
-                                String title = upd.optString("title", "Update");
-                                String msg = upd.optString("message", "");
-                                String downloadUrl = upd.optString("url", upd.optString("downloadUrl", ""));
-                                activity.runOnUiThread(() -> {
-                                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                                        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                                            .setTitle(title)
-                                            .setMessage(msg);
-                                        if (!downloadUrl.isEmpty()) {
-                                            builder.setPositiveButton("Update", (d, w) -> {
-                                                try {
-                                                    activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl)));
-                                                } catch (Exception ignored) {}
-                                            });
-                                            builder.setNegativeButton("Later", null);
-                                        } else {
-                                            builder.setPositiveButton("OK", null);
-                                        }
-                                        builder.show();
-                                    }
-                                });
+                                showAnimatedPopup(activity);
                             }
                         }
                     }
@@ -116,5 +107,51 @@ public class AppMonitor {
                 if (conn != null) conn.disconnect();
             }
         }).start();
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private static void showAnimatedPopup(final Activity activity) {
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            final Dialog dialog = new Dialog(activity);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                );
+            }
+            WebView wv = new WebView(activity);
+            wv.setBackgroundColor(Color.TRANSPARENT);
+            wv.getSettings().setJavaScriptEnabled(true);
+            wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
+            wv.setWebViewClient(new WebViewClient());
+            wv.addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void close() {
+                    activity.runOnUiThread(() -> {
+                        if (dialog.isShowing()) dialog.dismiss();
+                    });
+                }
+
+                @JavascriptInterface
+                public void openUrl(String url) {
+                    activity.runOnUiThread(() -> {
+                        if (dialog.isShowing()) dialog.dismiss();
+                        if (url != null && !url.trim().isEmpty()) {
+                            try {
+                                activity.startActivity(
+                                    new Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()))
+                                );
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                }
+            }, "AndroidBridge");
+            wv.loadUrl(POPUP_URL);
+            dialog.setContentView(wv);
+            dialog.show();
+        });
     }
 }
