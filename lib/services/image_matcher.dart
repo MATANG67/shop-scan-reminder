@@ -97,9 +97,8 @@ class ImageMatcher {
   }
 
   static img.Image _prepareSquare(img.Image src, {double cropFactor = 0.90}) {
-    final side = (math.min(src.width, src.height) * cropFactor)
-        .round()
-        .clamp(1, math.min(src.width, src.height));
+    final minDim = math.min(src.width, src.height);
+    final side = (minDim * cropFactor).round().clamp(1, minDim).toInt();
     final x = ((src.width - side) / 2).round();
     final y = ((src.height - side) / 2).round();
     return img.copyCrop(src, x: x, y: y, width: side, height: side);
