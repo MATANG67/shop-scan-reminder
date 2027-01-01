@@ -411,6 +411,24 @@ class _ScanProductScreenState extends State<ScanProductScreen> {
                           child: _buildCameraBody(p),
                         ),
                       ),
+                      if (!_initializing &&
+                          !_permissionDenied &&
+                          _cameraController != null)
+                        IgnorePointer(
+                          child: Center(
+                            child: Container(
+                              width: 210,
+                              height: 210,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (hasRef)
                         Positioned(
                           top: 14,

@@ -36,19 +36,41 @@ void main() {
       expect(result.isMatch, isTrue);
     });
 
-    test('different product with similar colors still fails match', () async {
+    test('shifted same product still matches with high score', () async {
+      final ref = _makeProductPng(100, 60, 40);
+      // Shift pattern by 4 pixels to simulate handheld camera movement
+      final raw = img.Image(width: 64, height: 64);
+      for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+          final sx = (x - 4).clamp(0, 63);
+          final sy = (y - 3).clamp(0, 63);
+          final r = (100 + sx * 2).clamp(0, 255);
+          final g = (60 + sy * 2).clamp(0, 255);
+          final b = (40 + ((sx ^ sy) & 31)).clamp(0, 255);
+          raw.setPixelRgba(x, y, r, g, b, 255);
+        }
+      }
+      final shifted = Uint8List.fromList(img.encodePng(raw));
+      final result = await ImageMatcher.compareBytes(ref, shifted);
+      expect(result.score, greaterThanOrEqualTo(ImageMatcher.defaultThreshold));
+      expect(result.isMatch, isTrue);
+    });
+
+    test('different product with similar colors still fails match (< 35%)',
+        () async {
       final ref = _makeProductPng(100, 60, 40);
       final other = _makeProductPng(100, 60, 40, invertPattern: true);
       final result = await ImageMatcher.compareBytes(ref, other);
-      expect(result.score, lessThan(ImageMatcher.defaultThreshold));
+      expect(result.score, lessThan(0.35));
       expect(result.isMatch, isFalse);
     });
 
-    test('completely different colors/pattern does not match', () async {
+    test('completely different colors/pattern scores very low (< 25%)',
+        () async {
       final ref = _makeProductPng(180, 20, 20);
       final other = _makeProductPng(10, 40, 190, invertPattern: true);
       final result = await ImageMatcher.compareBytes(ref, other);
-      expect(result.score, lessThan(ImageMatcher.defaultThreshold));
+      expect(result.score, lessThan(0.25));
       expect(result.isMatch, isFalse);
     });
 
