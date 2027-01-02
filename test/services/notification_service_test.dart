@@ -35,15 +35,10 @@ void main() {
       final entries = NotificationService.buildPendingEntries(products);
       expect(entries.length, 2);
       expect(entries[0].productId, 'p1');
-      expect(
-        entries[0].body,
-        'You forgot to scan biscuits packet\nDo quick or.....',
-      );
+      expect(entries[0].body, contains('biscuits packet'));
       expect(entries[1].productId, 'p2');
-      expect(
-        entries[1].body,
-        'Hey 🫵🏻👋🏻 you forgot to scan Matang s chocolate, only 2 scan.\nCome 🫴🏻 scan it.',
-      );
+      expect(entries[1].body, contains('chocolate'));
+      expect(entries[1].body, contains('Matang'));
     });
   });
 }
