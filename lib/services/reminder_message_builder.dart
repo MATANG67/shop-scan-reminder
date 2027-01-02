@@ -10,24 +10,65 @@ class ReminderMessage {
   });
 }
 
-ReminderMessage? buildReminderMessage(Product product) {
+ReminderMessage? buildReminderMessage(Product product, {int? seed}) {
   if (product.isComplete) {
     return null;
   }
 
+  final cleanTag = product.tag.trim();
+  final displayName =
+      cleanTag.isNotEmpty ? '$cleanTag • ${product.name}' : product.name;
+  final remaining = product.remaining;
+
+  final idx = ((seed ?? (DateTime.now().minute + product.id.hashCode)).abs());
+
   if (product.isZeroScan) {
-    return ReminderMessage(
-      title: 'Hey 🫵🏻👋🏻',
-      body: 'You forgot to scan ${product.name}\nDo quick or.....',
-    );
+    final templates = <ReminderMessage>[
+      ReminderMessage(
+        title: 'Quick Stock Check ✨',
+        body:
+            '${product.name} ($remaining pcs) is waiting to be scanned. Tap to verify now!',
+      ),
+      ReminderMessage(
+        title: 'Ready for Scan 📦',
+        body:
+            'Keep your inventory crisp — $displayName has 0/${product.quantity} scanned.',
+      ),
+      ReminderMessage(
+        title: 'Moneyzment Reminder 🔔',
+        body:
+            '${product.name} needs ${product.quantity} quick scans to stay synced with Storage.',
+      ),
+      ReminderMessage(
+        title: 'Shelf Check Time 📸',
+        body:
+            'Open the camera to verify $displayName (${product.quantity} pcs pending).',
+      ),
+    ];
+    return templates[idx % templates.length];
   }
 
-  final cleanTag = product.tag.trim();
-  final label = cleanTag.isNotEmpty ? '$cleanTag s ${product.name}' : product.name;
-
-  return ReminderMessage(
-    title: 'Hey 🫵🏻👋🏻',
-    body:
-        'Hey 🫵🏻👋🏻 you forgot to scan $label, only ${product.scanned} scan.\nCome 🫴🏻 scan it.',
-  );
+  final templates = <ReminderMessage>[
+    ReminderMessage(
+      title: 'Almost Done! ⚡',
+      body:
+          '$displayName is at ${product.scanned}/${product.quantity}. Just $remaining more to go!',
+    ),
+    ReminderMessage(
+      title: 'Finish Your Scan ✨',
+      body:
+          '${product.scanned} scanned, $remaining left for $displayName. Tap to wrap it up!',
+    ),
+    ReminderMessage(
+      title: 'Stock Sync Pending 📦',
+      body:
+          '$displayName needs $remaining more scan${remaining == 1 ? '' : 's'} to complete.',
+    ),
+    ReminderMessage(
+      title: 'Moneyzment Update 🔔',
+      body:
+          'Great progress on $displayName (${product.scanned}/${product.quantity}) — scan the remaining $remaining!',
+    ),
+  ];
+  return templates[idx % templates.length];
 }

@@ -4,11 +4,13 @@ import 'package:uuid/uuid.dart';
 import '../models/invoice.dart';
 import '../models/shop_ops.dart';
 import '../services/invoice_repository.dart';
+import '../services/message_templates.dart';
 import '../services/note_repository.dart';
 import '../services/sfx_service.dart';
 import '../services/shop_ops_repository.dart';
 import '../services/voice_note_repository.dart';
 import '../theme/liquid_glass.dart';
+import 'nano_banana_studio_sheet.dart';
 import 'notepad_screen.dart';
 import 'voice_notes_screen.dart';
 
@@ -664,13 +666,36 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Offer & Campaign Broadcast',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: p.textPrimary,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Offer & Campaign Broadcast',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Next Template',
+                    onPressed: () {
+                      SfxService.instance.playToggle();
+                      setState(() {
+                        _campaignController.text =
+                            MessageTemplates.buildOfferBroadcastMessage(
+                          shopName: 'Our Shop',
+                          seed: DateTime.now().millisecond,
+                        );
+                      });
+                    },
+                    icon: const Icon(
+                      Icons.auto_awesome_motion_rounded,
+                      color: Color(0xFF007AFF),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               TextField(
@@ -694,6 +719,30 @@ class _BusinessHubScreenState extends State<BusinessHubScreen> {
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                   ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              BouncyButton(
+                onPressed: () => showLiquidModalSheet<void>(
+                  context: context,
+                  builder: (_) => NanoBananaStudioSheet(
+                    shareCaption: _campaignController.text.trim(),
+                  ),
+                ),
+                tintColor: const Color(0xFF6366F1),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+                    SizedBox(width: 8),
+                    Text(
+                      'AI Poster Studio (Beta)',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

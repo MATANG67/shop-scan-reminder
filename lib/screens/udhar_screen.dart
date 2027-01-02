@@ -4,9 +4,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../models/udhar_entry.dart';
 import '../services/invoice_repository.dart';
+import '../services/message_templates.dart';
 import '../services/sfx_service.dart';
 import '../services/udhar_repository.dart';
 import '../theme/liquid_glass.dart';
+import 'nano_banana_studio_sheet.dart';
 
 class UdharScreen extends StatefulWidget {
   final UdharRepository repository;
@@ -102,6 +104,143 @@ class _UdharScreenState extends State<UdharScreen> {
       SfxService.instance.playCashRegister();
       await _load();
     }
+  }
+
+  Future<void> _openRemindOptions(UdharEntry entry) async {
+    final shop = await InvoiceRepository().getShopName();
+    final amt = _fmtRupees(entry.remainingAmount);
+    final msg = MessageTemplates.buildUdharReminderMessage(
+      customerName: entry.customerName,
+      shopName: shop,
+      amount: amt,
+      recoveryDate: entry.formattedRecoveryDate,
+      isOverdue: entry.isOverdue(),
+    );
+    final phone = entry.contactNumber.replaceAll(RegExp(r'[^0-9]'), '');
+    if (!mounted) return;
+
+    await showLiquidModalSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final p = GlassPalette.of(ctx);
+        return LiquidSheetContainer(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: p.handleBar,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Remind ${entry.customerName}',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: p.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              LiquidGlassCard(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  msg,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: p.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: BouncyButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final uri = Uri.parse(
+                          'https://wa.me/$phone?text=${Uri.encodeComponent(msg)}',
+                        );
+                        await launchUrl(uri,
+                            mode: LaunchMode.externalApplication);
+                      },
+                      tintColor: const Color(0xFF10B981),
+                      child: const Text(
+                        'WhatsApp',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: BouncyButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final uri = Uri.parse(
+                          'sms:$phone?body=${Uri.encodeComponent(msg)}',
+                        );
+                        await launchUrl(uri,
+                            mode: LaunchMode.externalApplication);
+                      },
+                      tintColor: const Color(0xFF007AFF),
+                      child: const Text(
+                        'SMS',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              BouncyButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  showLiquidModalSheet<void>(
+                    context: context,
+                    builder: (_) => NanoBananaStudioSheet(
+                      initialPrompt:
+                          'Warm, respectful aesthetic payment reminder card from "$shop" for customer ${entry.customerName}, amount ₹$amt due ${entry.formattedRecoveryDate}, clean Apple liquid glass style, calm sapphire & cream design',
+                      shareCaption: msg,
+                    ),
+                  );
+                },
+                tintColor: const Color(0xFF6366F1),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+                    SizedBox(width: 8),
+                    Text(
+                      'AI Poster Studio (Beta)',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -427,20 +566,7 @@ class _UdharScreenState extends State<UdharScreen> {
                           if (!entry.isSettled) ...[
                             const SizedBox(width: 8),
                             BouncyButton(
-                              onPressed: () async {
-                                final shop =
-                                    await InvoiceRepository().getShopName();
-                                final amt = _fmtRupees(entry.remainingAmount);
-                                final msg =
-                                    'Hi ${entry.customerName}, gentle reminder from $shop: ₹$amt Udhar is due (Recovery date: ${entry.formattedRecoveryDate}).';
-                                final phone = entry.contactNumber
-                                    .replaceAll(RegExp(r'[^0-9]'), '');
-                                final uri = Uri.parse(
-                                  'https://wa.me/$phone?text=${Uri.encodeComponent(msg)}',
-                                );
-                                await launchUrl(uri,
-                                    mode: LaunchMode.externalApplication);
-                              },
+                              onPressed: () => _openRemindOptions(entry),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 8,
