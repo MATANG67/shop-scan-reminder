@@ -40,3 +40,5 @@ flutter:
     - assets/images/logo.png
     - assets/images/donate_qr.jpg
     - assets/sfx/
+  shaders:
+    - shaders/liquid_glass.frag

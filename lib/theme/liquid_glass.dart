@@ -1,7 +1,27 @@
+import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import '../services/sfx_service.dart';
+
+class LiquidGlassShaderCache {
+  LiquidGlassShaderCache._();
+  static ui.FragmentProgram? _program;
+  static bool _attempted = false;
+
+  static Future<ui.FragmentProgram?> load() async {
+    if (_attempted) return _program;
+    _attempted = true;
+    try {
+      _program =
+          await ui.FragmentProgram.fromAsset('shaders/liquid_glass.frag');
+    } catch (_) {
+      _program = null;
+    }
+    return _program;
+  }
+}
 
 class GlassPalette {
   final bool isDark;
@@ -343,7 +363,7 @@ class _GlowOrb extends StatelessWidget {
   }
 }
 
-class LiquidGlassCard extends StatelessWidget {
+class LiquidGlassCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final double borderRadius;
@@ -358,73 +378,214 @@ class LiquidGlassCard extends StatelessWidget {
     this.borderRadius = 28,
     this.tintColor,
     this.onTap,
-    this.blurSigma = 28,
+    this.blurSigma = 26,
   });
+
+  @override
+  State<LiquidGlassCard> createState() => _LiquidGlassCardState();
+}
+
+class _LiquidGlassCardState extends State<LiquidGlassCard> {
+  ui.FragmentProgram? _program;
+  Offset _touchNormalized = const Offset(0.25, 0.25);
+  double _pressAmount = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    LiquidGlassShaderCache.load().then((prog) {
+      if (mounted && prog != null) {
+        setState(() => _program = prog);
+      }
+    });
+  }
+
+  void _updateTouch(Offset localPos, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    setState(() {
+      _touchNormalized = Offset(
+        (localPos.dx / size.width).clamp(0.0, 1.0),
+        (localPos.dy / size.height).clamp(0.0, 1.0),
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = GlassPalette.of(context);
-    final baseFill = tintColor ?? p.cardFill;
-    final card = RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(borderRadius),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  p.specularEdge,
-                  p.specularSubtle,
-                  p.specularEdge.withValues(alpha: p.isDark ? 0.22 : 0.45),
+    final baseFill = widget.tintColor ?? p.cardFill;
+    final radius = BorderRadius.circular(widget.borderRadius);
+
+    final card = Listener(
+      onPointerDown: (e) {
+        final box = context.findRenderObject() as RenderBox?;
+        if (box != null) _updateTouch(e.localPosition, box.size);
+        setState(() => _pressAmount = 1.0);
+      },
+      onPointerMove: (e) {
+        final box = context.findRenderObject() as RenderBox?;
+        if (box != null) _updateTouch(e.localPosition, box.size);
+      },
+      onPointerUp: (_) => setState(() => _pressAmount = 0.0),
+      onPointerCancel: (_) => setState(() => _pressAmount = 0.0),
+      child: RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                color: p.shadowColor,
+                blurRadius: 26,
+                spreadRadius: -3,
+                offset: const Offset(0, 12),
+              ),
+              BoxShadow(
+                color: const Color(0xFF38BDF8)
+                    .withValues(alpha: p.isDark ? 0.10 : 0.06),
+                blurRadius: 16,
+                spreadRadius: -6,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: widget.blurSigma,
+                sigmaY: widget.blurSigma,
+              ),
+              child: Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  Container(
+                    padding: widget.padding ?? const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          baseFill.withValues(
+                            alpha: (baseFill.a * (p.isDark ? 1.25 : 1.35))
+                                .clamp(0.0, 0.78),
+                          ),
+                          baseFill.withValues(
+                            alpha: (baseFill.a * (p.isDark ? 0.78 : 0.68))
+                                .clamp(0.0, 0.64),
+                          ),
+                        ],
+                      ),
+                    ),
+                    child: widget.child,
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _LiquidRimPainter(
+                          program: _program,
+                          borderRadius: widget.borderRadius,
+                          touchNormalized: _touchNormalized,
+                          pressAmount: _pressAmount,
+                          isDark: p.isDark,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: p.shadowColor,
-                  blurRadius: 26,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.all(1.35),
-            child: Container(
-              padding: padding ?? const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(borderRadius - 1.35),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    baseFill.withValues(
-                      alpha: (baseFill.a * (p.isDark ? 1.25 : 1.35))
-                          .clamp(0.0, 0.78),
-                    ),
-                    baseFill.withValues(
-                      alpha: (baseFill.a * (p.isDark ? 0.78 : 0.68))
-                          .clamp(0.0, 0.64),
-                    ),
-                  ],
-                ),
-              ),
-              child: child,
             ),
           ),
         ),
       ),
     );
 
-    if (onTap == null) return card;
+    if (widget.onTap == null) return card;
     return BouncyButton(
-      onPressed: onTap,
-      borderRadius: borderRadius,
+      onPressed: widget.onTap,
+      borderRadius: widget.borderRadius,
       isGlassContainer: false,
       child: card,
     );
   }
+}
+
+class _LiquidRimPainter extends CustomPainter {
+  final ui.FragmentProgram? program;
+  final double borderRadius;
+  final Offset touchNormalized;
+  final double pressAmount;
+  final bool isDark;
+
+  const _LiquidRimPainter({
+    required this.program,
+    required this.borderRadius,
+    required this.touchNormalized,
+    required this.pressAmount,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
+
+    if (program != null) {
+      final shader = program!.fragmentShader();
+      shader.setFloat(0, size.width);
+      shader.setFloat(1, size.height);
+      shader.setFloat(2, touchNormalized.dx);
+      shader.setFloat(3, touchNormalized.dy);
+      shader.setFloat(4, pressAmount);
+      shader.setFloat(5, borderRadius);
+      shader.setFloat(6, 0.8);
+      canvas.drawRRect(rrect, Paint()..shader = shader);
+    } else if (pressAmount > 0) {
+      final glareCenter = Offset(
+        touchNormalized.dx * size.width,
+        touchNormalized.dy * size.height,
+      );
+      final glarePaint = Paint()
+        ..shader = ui.Gradient.radial(
+          glareCenter,
+          math.max(size.width, size.height) * 0.52,
+          [
+            Colors.white.withValues(alpha: 0.22 * pressAmount),
+            Colors.transparent,
+          ],
+        );
+      canvas.drawRRect(rrect, glarePaint);
+    }
+
+    final rimRect = rect.deflate(0.7);
+    final rimRRect = RRect.fromRectAndRadius(
+      rimRect,
+      Radius.circular(math.max(0.0, borderRadius - 0.7)),
+    );
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(size.width, size.height),
+        [
+          Colors.white.withValues(alpha: isDark ? 0.46 : 0.88),
+          const Color(0xFF7DD3FC).withValues(alpha: isDark ? 0.26 : 0.42),
+          Colors.white.withValues(alpha: isDark ? 0.10 : 0.24),
+          Colors.white.withValues(alpha: isDark ? 0.24 : 0.46),
+        ],
+        const [0.0, 0.25, 0.68, 1.0],
+      );
+    canvas.drawRRect(rimRRect, rimPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiquidRimPainter old) =>
+      old.program != program ||
+      old.touchNormalized != touchNormalized ||
+      old.pressAmount != pressAmount ||
+      old.isDark != isDark;
 }
 
 class BouncyButton extends StatefulWidget {
@@ -549,7 +710,12 @@ class _BouncyButtonState extends State<BouncyButton>
         animation: _controller,
         builder: (context, child) {
           final scale = _controller.value.clamp(0.86, 1.09);
-          return Transform.scale(scale: scale, child: child);
+          final stretchX = scale + (1.0 - scale) * 0.24;
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.diagonal3Values(stretchX, scale, 1.0),
+            child: child,
+          );
         },
         child: content,
       ),
